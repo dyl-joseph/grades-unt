@@ -320,32 +320,30 @@ div:has(> .semester-controls) {
 .dark .gpa-value.bg-red-600 { background: #4c292d; color: #ffb3b8; }
 .dark .gpa-value.bg-gray-400 { background: var(--color-ui-raised); color: var(--color-ui-muted); }
 
+/* Ko-fi link: a small flat pill pinned to the bottom-right of the viewport.
+   Static on purpose: no animation, so long pages keep no moving fixed layer. */
 .support-widget {
-  position: relative;
-  inset: auto;
-  display: flex;
-  justify-content: flex-end;
-  max-width: 1152px;
-  margin-inline: auto;
-  padding: 24px;
-  z-index: 20;
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 50;
 }
 
 .support-widget a {
   min-width: auto;
-  border: 0;
-  background: transparent;
-  color: var(--color-ui-muted);
-  font-size: 12px;
-  font-weight: 500;
+  border: 1px solid var(--color-ui-border);
+  border-radius: 7px;
+  background: var(--color-ui-raised);
+  color: var(--color-ui-accent);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
   box-shadow: none;
-  padding: 8px 0;
+  padding: 8px 14px;
 }
 
 .support-widget a:hover {
-  color: var(--color-ui-accent);
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  background: var(--color-ui-selected);
 }
 
 .compare-decoration {
@@ -389,7 +387,7 @@ div:has(> .semester-controls) {
   .semester-filter { padding: 16px; }
   .semester-controls label { padding: 8px 12px; }
   .section-card { padding: 16px; }
-  .support-widget a { font-size: 14px; padding: 8px 16px; }
+  .support-widget a { font-size: 14px; }
 }
 
 @media (max-width: 639px) {
