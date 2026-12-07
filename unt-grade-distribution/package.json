@@ -10,7 +10,7 @@
     "pivot:grades": "node ./tools/pivot-grade-sheet.js",
     "convert:spot": "node ./tools/convert-spot.js",
     "start": "next start",
-    "test": "node --import tsx --test 'src/**/*.test.ts' 'src/**/*.test.tsx' 'tools/**/*.test.js'",
+    "test": "node ../scripts/run-node-tests.mjs \"src/**/*.test.ts\" \"src/**/*.test.tsx\" \"tools/**/*.test.js\"",
     "lint": "eslint",
     "postinstall": "prisma generate",
     "test:redis": "node --import tsx --test integration/rate-limit-redis.test.ts",
