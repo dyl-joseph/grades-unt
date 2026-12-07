@@ -49,7 +49,8 @@ export default function RootLayout({
         <Starfield />
         <Providers>
           <Navbar />
-          <main className="relative z-20">{children}</main>
+          {/* Phone-width bottom padding lets the end of each page scroll clear of the floating Ko-fi link. */}
+          <main className="relative z-20 pb-[72px] sm:pb-0">{children}</main>
         </Providers>
         <KofiWidget />
         <Analytics />

@@ -37,6 +37,17 @@ async function expectPaintedChart(page: Page, chart: Locator, testInfo: TestInfo
   }, { message: "The current viewport must paint this chart's green A bar", timeout: 10_000 }).toBeGreaterThan(100);
 }
 
+// The Ko-fi link floats in the viewport; never scroll it into view before checking.
+async function expectFloatingSupportLink(page: Page, where: string) {
+  const link = page.getByRole("link", { name: "Support us on Ko-fi" });
+  await expect(link, `Ko-fi link must be fully in the viewport ${where}`).toBeInViewport({ ratio: 1 });
+  const onTop = await link.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return element.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+  });
+  expect(onTop, `Ko-fi link must not be covered ${where}`).toBe(true);
+}
+
 for (const colorScheme of ["dark", "light"] as const) {
   for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
     test(`${colorScheme} ${viewport.width}: sections and charts survive deep scrolling`, async ({ page }, testInfo) => {
@@ -57,6 +68,8 @@ for (const colorScheme of ["dark", "light"] as const) {
       await expect(cards).toHaveCount(60);
       await expect(page.locator("body > canvas, .starfield-layer")).toHaveCount(0);
       await expectPaintedChart(page, page.locator(".recharts-wrapper").first(), testInfo, "initial");
+      expect(await page.evaluate(() => scrollY)).toBe(0);
+      await expectFloatingSupportLink(page, "at the top of the page");
       for (const [step, index] of [0, 29, 59, 10, 59, 0].entries()) {
         const card = cards.nth(index);
         await card.scrollIntoViewIfNeeded();
@@ -74,8 +87,9 @@ for (const colorScheme of ["dark", "light"] as const) {
       await last.scrollIntoViewIfNeeded();
       await page.getByRole("button", { name: /Switch to (light|dark) mode/ }).click();
       await expectPaintedChart(page, last.locator(".recharts-wrapper"), testInfo, "theme-switched-at-bottom");
-      await page.getByRole("link", { name: "Support us on Ko-fi" }).scrollIntoViewIfNeeded();
-      await expect(page.getByRole("link", { name: "Support us on Ko-fi" })).toBeInViewport();
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      await expect.poll(() => page.evaluate(() => Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight - 1)).toBe(true);
+      await expectFloatingSupportLink(page, "after scrolling to the bottom");
       await page.getByRole("link", { name: "UNT Grades", exact: true }).click();
       await expect(page.locator(".home-page")).toBeVisible();
       await expect(page.locator("body > canvas")).toHaveCount(1);
