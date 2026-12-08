@@ -31,8 +31,6 @@ jobs:
     env:
       CI: true
       NEXT_TELEMETRY_DISABLED: "1"
-      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
-      DIRECT_URL: postgresql://ci:ci@localhost:5432/ci
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -42,15 +40,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: |
-            unt-grade-distribution/package-lock.json
-            extension/package-lock.json
+          cache-dependency-path: unt-grade-distribution/package-lock.json
 
       - name: Install web app dependencies
         run: npm ci --prefix unt-grade-distribution
-
-      - name: Install extension dependencies
-        run: npm ci --prefix extension
 
       - name: Run local CI gate
         run: scripts/ci-local.sh

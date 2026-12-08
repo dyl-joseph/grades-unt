@@ -39,13 +39,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
             src="https://chromedino.com/color/embed/"
             title="Chrome Dino game"
             loading="lazy"
-            className="h-full w-full border-0 mix-blend-multiply dark:hidden"
-          />
-          <iframe
-            src="https://chromedino.com/batman/embed/"
-            title="Chrome Dino Batman game"
-            loading="lazy"
-            className="hidden h-full w-full border-0 dark:block"
+            className="h-full w-full border-0 mix-blend-multiply"
           />
         </div>
 

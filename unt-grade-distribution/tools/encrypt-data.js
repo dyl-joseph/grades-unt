@@ -6,7 +6,6 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { parse } = require('csv-parse/sync');
-const { randomUUID } = require('crypto');
 const { spotKey } = require('./convert-spot');
 
 const GRADE_COLUMNS = ['A', 'B', 'C', 'D', 'F', 'P', 'NP', 'W', 'I'];
@@ -35,10 +34,6 @@ const ITERATIONS = parseInt(process.env.PBKDF2_ITERATIONS || '200000', 10);
 
 const DEFAULT_YEAR = process.env.DEFAULT_DATA_YEAR || '2025';
 const DEFAULT_TERM = process.env.DEFAULT_DATA_TERM || 'Fall';
-
-function ensureDir(d) {
-  if (!fs.existsSync(d)) fs.mkdirSync(d, { recursive: true });
-}
 
 function b64(buf) {
   return Buffer.from(buf).toString('base64');
@@ -236,7 +231,7 @@ async function main() {
   const buildDir = path.join(path.dirname(OUT_DIR), `.encrypted-build-${process.pid}`);
   const buildBlobsDir = path.join(buildDir, 'blobs');
   fs.rmSync(buildDir, { recursive: true, force: true });
-  ensureDir(buildBlobsDir);
+  fs.mkdirSync(buildBlobsDir, { recursive: true });
 
   try {
     const manifest = [];
@@ -245,7 +240,7 @@ async function main() {
       const filteredCourse = courseWithGradedSections(course);
       if (filteredCourse.sections.length === 0) continue;
 
-      const id = randomUUID().replace(/-/g, '');
+      const id = crypto.randomUUID().replace(/-/g, '');
       const outName = `${id}.bin`;
       const metaName = `${id}.meta.json`;
       const salt = crypto.randomBytes(16);

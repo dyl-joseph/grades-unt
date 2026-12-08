@@ -6,7 +6,7 @@ import { aggregateGrades, calculateGPA, toChartData, toGradeData } from "@/lib/g
 import GpaBadge from "@/components/GpaBadge";
 import SectionCard from "@/components/SectionCard";
 import GradeChart from "@/components/GradeChart";
-import CourseSaveButton from "@/components/CourseSaveButton";
+import SaveForLaterButton from "@/components/SaveForLaterButton";
 import ShareButton from "@/components/ShareButton";
 import { SemesterCheckboxGroup, type SemesterSelection } from "@/components/SemesterControls";
 import { loadCourseByCode, type EncryptedCourse } from "@/lib/encryptedData";
@@ -21,7 +21,6 @@ function toSectionModel(course: EncryptedCourse) {
     year: s.year,
     term: s.term,
     instructor: s.instructor,
-    course: { prefix: course.prefix, number: course.number, title: course.title },
     spot: s.spot ?? null,
     ...toGradeData(s.grades),
   }));
@@ -160,23 +159,14 @@ export default function CourseClient() {
         </h1>
         <div className="order-last mt-4 flex flex-wrap items-start gap-2 sm:order-none sm:mt-0 sm:justify-end">
           <ShareButton url={`/course/${course.prefix}/${course.number}`} />
-          <CourseSaveButton
+          <SaveForLaterButton
             item={{
               courseId: stableCourseId(course.prefix, course.number),
               prefix: course.prefix,
               number: course.number,
               title: course.title,
               gpa: overallGPA,
-              gradeA: aggregate.gradeA,
-              gradeB: aggregate.gradeB,
-              gradeC: aggregate.gradeC,
-              gradeD: aggregate.gradeD,
-              gradeF: aggregate.gradeF,
-              gradeP: aggregate.gradeP,
-              gradeNP: aggregate.gradeNP,
-              gradeW: aggregate.gradeW,
-              gradeI: aggregate.gradeI,
-              totalEnroll: aggregate.totalEnroll,
+              ...aggregate,
               sectionCount: sections.length,
             }}
           />

@@ -14,7 +14,6 @@ export function preloadGradeChart() {
 interface LazyChartProps {
   data: ChartDataPoint[];
   height?: number;
-  mode?: "count" | "percentage";
   /** Render immediately instead of waiting to scroll into view (for above-the-fold charts). */
   priority?: boolean;
 }
@@ -39,7 +38,6 @@ function ChartFallback({ height }: { height: number }) {
 export default function LazyChart({
   data,
   height = 200,
-  mode = "count",
   priority = false,
 }: LazyChartProps) {
   const ref = useRef<HTMLDivElement>(null);
@@ -67,7 +65,7 @@ export default function LazyChart({
     <div ref={ref} className="min-w-0 overflow-hidden" style={{ minHeight: height }}>
       {visible ? (
         <Suspense fallback={<ChartFallback height={height} />}>
-          <GradeChart data={data} height={height} mode={mode} />
+          <GradeChart data={data} height={height} />
         </Suspense>
       ) : (
         <ChartFallback height={height} />

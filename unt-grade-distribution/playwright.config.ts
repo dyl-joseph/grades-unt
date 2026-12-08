@@ -30,7 +30,7 @@ export default defineConfig({
   webServer: {
     command: "npm run build && npm run start -- --hostname 127.0.0.1 --port 3100",
     url: "http://127.0.0.1:3100",
-    env: { NEXT_PUBLIC_DATA_KEY: "scroll-regression-fixture", DATABASE_URL: "postgresql://ci:ci@localhost:5432/ci", DIRECT_URL: "postgresql://ci:ci@localhost:5432/ci" },
+    env: { NEXT_PUBLIC_DATA_KEY: "scroll-regression-fixture" },
     timeout: 180_000,
   },
 });

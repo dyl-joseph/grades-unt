@@ -4,14 +4,13 @@ import React, { useCallback, useEffect, useState } from "react";
 import { aggregateGrades, calculateGPA, toChartData, toGradeData, type ChartDataPoint } from "@/lib/grades";
 import GradeChart from "@/components/GradeChart";
 import { useDebounce } from "@/hooks/useDebounce";
-import type { SearchResult } from "@/lib/types";
 import {
   fetchManifest,
   fromInstructorSlug,
   loadCourseByCode,
   loadInstructorSections,
   searchManifest,
-  type EncryptedCourse,
+  type SearchResult,
 } from "@/lib/encryptedData";
 
 type CompareType = "course" | "instructor";
@@ -49,16 +48,6 @@ function initialCompareType(value?: string): CompareType {
 
 function oppositeType(value: CompareType): CompareType {
   return value === "course" ? "instructor" : "course";
-}
-
-function toSectionModels(course: EncryptedCourse) {
-  return course.sections.map((section, index) => ({
-    id: `${course.prefix}-${course.number}-${section.sectionNumber}-${index}`,
-    sectionNumber: section.sectionNumber,
-    instructor: section.instructor,
-    course: { prefix: course.prefix, number: course.number, title: course.title },
-    ...toGradeData(section.grades),
-  }));
 }
 
 function selectionLabel(type: CompareType, selection: Selection, dataLabel?: string) {
@@ -104,13 +93,12 @@ async function loadSelectionData(type: CompareType, selection: Selection): Promi
     const course = await loadCourseByCode(prefix, number);
     if (!course) return null;
 
-    const sections = toSectionModels(course);
-    const aggregate = aggregateGrades(sections);
+    const aggregate = aggregateGrades(course.sections.map((section) => toGradeData(section.grades)));
     return {
       label: `${course.prefix} ${course.number} — ${course.title}`,
       chartData: toChartData(aggregate),
       summary: {
-        sections: sections.length,
+        sections: course.sections.length,
         students: aggregate.totalEnroll,
         gpa: calculateGPA(aggregate),
       },
@@ -134,20 +122,12 @@ async function loadSelectionData(type: CompareType, selection: Selection): Promi
   const rows = await loadInstructorSections(firstName, lastName);
   if (!rows.length) return null;
 
-  const sections = rows.map((row, index) => ({
-    id: `${row.course.prefix}-${row.course.number}-${row.sectionNumber}-${index}`,
-    sectionNumber: row.sectionNumber,
-    instructor: row.instructor,
-    course: row.course,
-    ...toGradeData(row.grades),
-  }));
-
-  const aggregate = aggregateGrades(sections);
+  const aggregate = aggregateGrades(rows.map((row) => toGradeData(row.grades)));
   return {
     label: `${firstName} ${lastName}`,
     chartData: toChartData(aggregate),
     summary: {
-      sections: sections.length,
+      sections: rows.length,
       students: aggregate.totalEnroll,
       gpa: calculateGPA(aggregate),
     },
@@ -523,12 +503,6 @@ export default function CompareClient({ initialType, initialA }: CompareClientPr
 
   return (
     <main className="compare-page relative min-h-[calc(100dvh-4rem-1px)] overflow-hidden px-4 py-8 md:px-6 lg:px-8">
-      <div className="compare-decoration pointer-events-none absolute inset-0 opacity-60 dark:opacity-80">
-        <div className="absolute left-[-10%] top-[-8%] h-72 w-72 rounded-full bg-green-400/15 blur-3xl" />
-        <div className="absolute right-[-8%] top-[18%] h-80 w-80 rounded-full bg-jungle-gold/10 blur-3xl" />
-        <div className="absolute bottom-[-12%] left-[20%] h-96 w-96 rounded-full bg-primary/10 blur-3xl" />
-      </div>
-
       <div className="relative mx-auto flex w-full max-w-7xl flex-col gap-8">
         <header className="mx-auto flex max-w-4xl flex-col items-center text-center">
           <h1 className="text-4xl font-black tracking-tight text-ui-text sm:text-5xl lg:text-6xl">

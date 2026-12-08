@@ -322,7 +322,6 @@ if (require.main === module) {
 
 module.exports = {
   normalizeSectionNumber,
-  parseTerm,
   pivotRows,
   toCsv,
 };

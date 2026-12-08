@@ -17,16 +17,13 @@ test("GitHub CI uses read-only repository permissions", () => {
   assert.match(workflow, /^permissions:\n  contents: read/m);
 });
 
-test("GitHub CI installs both package lockfiles before running the local gate", () => {
-  assert.match(workflow, /cache-dependency-path:\s*\|\n\s+unt-grade-distribution\/package-lock\.json\n\s+extension\/package-lock\.json/);
+test("GitHub CI installs the web app before running the local gate", () => {
+  assert.match(workflow, /cache-dependency-path: unt-grade-distribution\/package-lock\.json/);
   assert.match(workflow, /run: npm ci --prefix unt-grade-distribution/);
-  assert.match(workflow, /run: npm ci --prefix extension/);
   assert.match(workflow, /run: scripts\/ci-local\.sh/);
 });
 
 test("GitHub CI builds without Vercel production secrets", () => {
-  assert.match(workflow, /DATABASE_URL: postgresql:\/\/ci:ci@localhost:5432\/ci/);
-  assert.match(workflow, /DIRECT_URL: postgresql:\/\/ci:ci@localhost:5432\/ci/);
   assert.doesNotMatch(workflow, /\$\{\{\s*secrets\.(VERCEL|DATABASE|DIRECT)_/);
 });
 

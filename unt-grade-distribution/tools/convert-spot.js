@@ -294,4 +294,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { convertSpotRows, normalizeSectionNumber, readXlsxRows, spotKey, toCsv };
+module.exports = { convertSpotRows, readXlsxRows, spotKey, toCsv };

@@ -46,7 +46,7 @@ export function coursePath(prefix: string, number: string) {
   return `/course/${encodeURIComponent(prefix)}/${encodeURIComponent(number)}`;
 }
 
-export function instructorPath(firstName: string, lastName: string) {
+function instructorPath(firstName: string, lastName: string) {
   return `/instructor/${toInstructorSlug(firstName, lastName)}`;
 }
 

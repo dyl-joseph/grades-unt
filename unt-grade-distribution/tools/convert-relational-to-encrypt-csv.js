@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* eslint-disable @typescript-eslint/no-require-imports */
 const fs = require('fs');
 const path = require('path');
 const { parse } = require('csv-parse/sync');
@@ -29,18 +30,9 @@ function readCsv(name) {
   return parse(raw, { columns: true, skip_empty_lines: true, trim: true });
 }
 
-// Required source files
-const coursesFile = 'courses_rows.csv';
-const instructorsFile = 'instructors_rows.csv';
-const sectionsFile = 'sections_rows.csv';
-
-ensureExists(path.join(DATA_DIR, coursesFile));
-ensureExists(path.join(DATA_DIR, instructorsFile));
-ensureExists(path.join(DATA_DIR, sectionsFile));
-
-const courses = readCsv(coursesFile);
-const instructors = readCsv(instructorsFile);
-const sections = readCsv(sectionsFile);
+const courses = readCsv('courses_rows.csv');
+const instructors = readCsv('instructors_rows.csv');
+const sections = readCsv('sections_rows.csv');
 
 const courseById = new Map();
 for (const r of courses) {
@@ -54,8 +46,9 @@ for (const r of instructors) {
   instrById.set(String(r.id), { first_name: r.first_name || '', last_name: r.last_name || '' });
 }
 
-// Build rows — grades already in sections_rows.csv
-const outRows = [];
+const grades = ['A', 'B', 'C', 'D', 'F', 'P', 'NP', 'W', 'I'];
+const header = ['COURSE NAME', 'SECTION NUMBER', 'TEACHER NAME', 'YEAR', 'TERM', ...grades];
+const lines = [header.join(',')];
 for (const s of sections) {
   // expects id,course_id,section_number,instructor_id,grade_a,grade_b,...,year,term
   const course = courseById.get(String(s.course_id));
@@ -64,20 +57,8 @@ for (const s of sections) {
     continue;
   }
   const instr = instrById.get(String(s.instructor_id)) || { first_name: '', last_name: '' };
-  // Read grades directly from section row
-  const g = {
-    A: Number(s.grade_a || 0),
-    B: Number(s.grade_b || 0),
-    C: Number(s.grade_c || 0),
-    D: Number(s.grade_d || 0),
-    F: Number(s.grade_f || 0),
-    P: Number(s.grade_p || 0),
-    NP: Number(s.grade_np || 0),
-    W: Number(s.grade_w || 0),
-    I: Number(s.grade_i || 0),
-  };
   const courseName = `${course.prefix} ${course.number} - ${course.title}`;
-  const teacherName = instr.last_name ? `${instr.last_name},${instr.first_name}` : instr.first_name || instr.last_name || 'Staff';
+  const teacherName = instr.last_name ? `${instr.last_name},${instr.first_name}` : instr.first_name || 'Staff';
   const sectionNum = s.section_number || '';
   const yearVal = s.year || '2025'; // Default to 2025 if not in sections_rows
   const termVal = s.term || 'Fall';  // Default to Fall if not in sections_rows
@@ -87,16 +68,10 @@ for (const s of sections) {
     teacherName,
     yearVal,
     termVal,
-    g.A, g.B, g.C, g.D, g.F, g.P, g.NP, g.W, g.I
+    ...grades.map((grade) => Number(s['grade_' + grade.toLowerCase()] || 0)),
   ];
-  outRows.push({ row, total: g.A + g.B + g.C + g.D + g.F + g.P + g.NP + g.W + g.I });
+  lines.push(row.map(quoteCell).join(','));
 }
 
-// Write CSV with header: COURSE NAME,SECTION NUMBER,TEACHER NAME,YEAR,TERM,A,B,C,D,F,P,NP,W,I
-const header = ['COURSE NAME','SECTION NUMBER','TEACHER NAME','YEAR','TERM','A','B','C','D','F','P','NP','W','I'];
-const lines = [header.map(quoteCell).join(',')];
-for (const r of outRows) {
-  lines.push(r.row.map(quoteCell).join(','));
-}
 fs.writeFileSync(OUT_FILE, lines.join('\n'));
 console.log('Wrote combined CSV to', OUT_FILE);

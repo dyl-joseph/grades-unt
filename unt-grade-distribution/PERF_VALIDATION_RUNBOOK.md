@@ -1,6 +1,6 @@
 # Performance validation runbook
 
-This runbook validates the performance goals for the current encrypted static-data path and the remaining DB-backed backend API routes.
+This runbook validates the performance goals for the encrypted static-data path.
 
 ## 1. What to measure
 
@@ -22,29 +22,6 @@ Suggested success signals:
 - The `He,Yanyan` instructor page has p95 at or below 2 seconds and fetches only two blob/meta pairs.
 - Browser decrypt time is not a major contributor in performance profiles.
 
-### Backend/API compatibility path
-
-The repo still contains DB-backed routes that should remain fast when used:
-
-- `/api/search?q=<query>`
-- `/api/course/[prefix]/[number]`
-- `/api/instructor/[id]`
-
-For `/api/search`, capture:
-
-- `Server-Timing`
-- `Cache-Control`
-- `x-search-cache`
-- `x-search-kind`
-- status code
-
-Suggested API success criteria:
-
-- p95 response latency under 2 seconds under representative load.
-- Course-code searches use the indexed prefix/number path.
-- Name searches do not trigger unnecessary course-code predicates.
-- Repeated searches hit cache where expected.
-
 ## 2. Recommended validation flow on Vercel
 
 1. Open a Vercel preview or production deployment.
@@ -57,12 +34,7 @@ Suggested API success criteria:
    - open instructor pages
    - compare multiple items
 3. Record browser timings, Speed Insights, and console/network errors.
-4. If validating backend API routes, run a representative query mix:
-   - course prefix/number queries, for example `CS 10`
-   - instructor names, for example `smith`
-   - title searches, for example `accounting`
-5. Capture Vercel function logs and `Server-Timing` headers.
-6. Confirm p95 values stay within the target budget.
+4. Confirm p95 values stay within the target budget.
 
 ## 3. Local checks before performance testing
 
@@ -70,26 +42,12 @@ Suggested API success criteria:
 cd unt-grade-distribution
 npm test
 npx tsc --noEmit
-DATABASE_URL="postgresql://user:***@localhost:5432/db" DIRECT_URL="postgresql://user:***@localhost:5432/db" npm run build
+npm run build
 ```
 
 If lint is run, report existing unrelated lint failures separately from the performance change.
 
-## 4. Database environment expectations
-
-Use this split for Prisma-backed tools/routes:
-
-- `DATABASE_URL`
-  - production/serverless runtime
-  - should use the pooled Postgres connection string
-  - used by `src/lib/prisma.ts` in production
-- `DIRECT_URL`
-  - local development and bulk operations
-  - should use the direct direct Postgres host
-
-The public encrypted-data path should work without a live database query as long as the encrypted assets and `NEXT_PUBLIC_DATA_KEY` are present.
-
-## 5. Signals to inspect
+## 4. Signals to inspect
 
 ### Browser/static path
 
@@ -101,28 +59,17 @@ The public encrypted-data path should work without a live database query as long
 - WebCrypto decrypt timing from browser profiles when needed
 - Vercel Speed Insights route metrics
 
-### Backend/API path
-
-- `Server-Timing`
-- Vercel function duration
-- cache hit/miss headers
-- database query time
-- cold starts
-- connection errors
-
-## 6. Pass/fail checklist
+## 5. Pass/fail checklist
 
 - PASS: public search works from the encrypted manifest.
 - PASS: concurrent search controls make one manifest request, and compact/spaced course-code search both work.
-- PASS: course pages decrypt static blobs and do not require Postgres for normal browsing.
-- PASS: instructor pages decrypt the needed static blobs and do not require Postgres for normal browsing.
+- PASS: course pages decrypt static blobs.
+- PASS: instructor pages decrypt the needed static blobs.
 - PASS: `He,Yanyan` selects two entries (four asset requests) and meets the 2-second p95 budget.
-- PASS: `/api/search` still returns expected results if the compatibility API is exercised.
-- PASS: course-code API searches use indexed prefix/number lookup.
 - PASS: tests and TypeScript pass.
 - PASS: PR checks are reviewed before merge.
 
-## 7. Branch, PR, and review expectations
+## 6. Branch, PR, and review expectations
 
 Performance changes should use the same workflow as other changes:
 
