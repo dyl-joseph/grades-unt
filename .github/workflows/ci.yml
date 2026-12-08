@@ -57,6 +57,10 @@ jobs:
     name: Scroll regression (Chromium, Firefox, WebKit)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    container:
+      # Match the Playwright version in unt-grade-distribution/package-lock.json.
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+      options: --user 1001
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -65,8 +69,6 @@ jobs:
           cache: npm
           cache-dependency-path: unt-grade-distribution/package-lock.json
       - run: npm ci --prefix unt-grade-distribution
-      - run: npx playwright install --with-deps chromium firefox webkit
-        working-directory: unt-grade-distribution
       - run: npm --prefix unt-grade-distribution run test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()
