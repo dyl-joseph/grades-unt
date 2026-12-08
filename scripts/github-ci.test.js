@@ -41,9 +41,15 @@ test("GitHub CI executes production Lua against an isolated Redis service", () =
   assert.doesNotMatch(workflow, /secrets\.(RATE_LIMIT_REDIS|UPSTASH)/);
 });
 
-test("GitHub CI exercises scrolling in all three browser engines", () => {
-  assert.match(workflow, /browser-scroll:\n\s+name: Scroll regression[^\n]*\n\s+runs-on: ubuntu-24\.04/);
-  assert.match(workflow, /playwright install --with-deps chromium firefox webkit/);
-  assert.match(workflow, /run: npm --prefix unt-grade-distribution run test:e2e/);
-  assert.match(workflow, /name: scroll-regression-traces/);
+test("GitHub CI runs scroll regression tests with preinstalled browsers and dependencies", () => {
+  const scrollJob = workflow.match(/^  browser-scroll:\n(?: {4}.*\n|\n)*/m)?.[0];
+  assert.ok(scrollJob, "The scroll regression job is missing");
+
+  const lockfile = JSON.parse(fs.readFileSync(path.join(repoRoot, "unt-grade-distribution", "package-lock.json"), "utf8"));
+  const version = lockfile.packages["node_modules/@playwright/test"].version;
+  const image = scrollJob.match(/^ {6}image: (\S+)$/m)?.[1];
+  assert.equal(image, `mcr.microsoft.com/playwright:v${version}-noble`);
+  assert.doesNotMatch(scrollJob, /\bplaywright (?:install-deps\b|install\b[^\n]*--with-deps\b)/);
+  assert.match(scrollJob, /run: npm --prefix unt-grade-distribution run test:e2e/);
+  assert.match(scrollJob, /name: scroll-regression-traces/);
 });
