@@ -13,7 +13,11 @@ The website and its read-only MCP server share one dataset in `unt-grade-distrib
 
 All source paths in the table are relative to `unt-grade-distribution/`. For the CSV inputs, blob format, and encryption command, see [data preparation](unt-grade-distribution/ENCRYPT_README.md). For deployment, see the [MCP setup](unt-grade-distribution/README.md#mcp-server) and [request limits](unt-grade-distribution/RATE_LIMITS.md).
 
-## Generate the import graph
+## Inspect the import graph
+
+Open the [full import graph](unt-grade-distribution/dependency-graph.html) or the [MCP import graph](unt-grade-distribution/dependency-graph-mcp.html) in a browser. Hover over a module to highlight its imports and callers. Right-click to keep the highlight. Each arrow points from an importing module to its dependency.
+
+### Generate interactive HTML
 
 Install [Graphviz](https://graphviz.org/download/) so its `dot` command is on your PATH. On macOS you can run `brew install graphviz`. Then run these commands from the repository root.
 
@@ -21,14 +25,5 @@ Install [Graphviz](https://graphviz.org/download/) so its `dot` command is on yo
 cd unt-grade-distribution
 npm ci
 npm run graph
-```
-
-Open `dependency-graph.html` in a browser. Hover over a module to highlight its imports and callers. Right-click to keep the highlight. Arrows point from an importing module to its dependency.
-
-The npm command runs [dependency-cruiser](https://github.com/sverweij/dependency-cruiser) with its built-in `dot-webpage` reporter. Its [configuration](unt-grade-distribution/.dependency-cruiser.json) resolves TypeScript aliases, includes type imports, and excludes tests. For the HTTP and filesystem connections that an import graph cannot show, see the table above.
-
-This command focuses the graph on imports within two steps of the MCP handler.
-
-```sh
-npm run graph -- --focus src/app/api/mcp --focus-depth 2 --output-to dependency-graph-mcp.html
+npm run graph:mcp
 ```
