@@ -1,14 +1,11 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect } from "react";
 import { useTheme } from "@/hooks/useTheme";
 import { setDarkTheme } from "@/lib/theme";
 
-const subscribeNothing = () => () => {};
-
 export default function ThemeToggle() {
-  const { isDark } = useTheme();
-  const mounted = useSyncExternalStore(subscribeNothing, () => true, () => false);
+  const { isDark, hasClientSnapshot } = useTheme();
 
   useEffect(() => {
     const preference = window.matchMedia("(prefers-color-scheme: dark)");
@@ -21,7 +18,7 @@ export default function ThemeToggle() {
     setDarkTheme(!isDark);
   };
 
-  if (!mounted) {
+  if (!hasClientSnapshot) {
     return <div className="h-[46px] w-[46px]" />;
   }
 
