@@ -1,6 +1,6 @@
 # Data access rate limits
 
-`src/proxy.ts` charges every `/api/*` and `/encrypted/*` request against per-IP minute and hour budgets kept in a shared Redis counter. The default budgets live in `DEFAULTS` in `src/lib/rate-limit.ts`. Override a group with `RATE_LIMIT_<GROUP>_PER_MINUTE` and `RATE_LIMIT_<GROUP>_PER_HOUR`.
+`src/proxy.ts` charges every `/api/mcp`, `/api/search-log` and `/encrypted/*` request against per-IP minute and hour budgets kept in a shared Redis counter. The default budgets live in `DEFAULTS` in `src/lib/rate-limit.ts`. Override a group with `RATE_LIMIT_<GROUP>_PER_MINUTE` and `RATE_LIMIT_<GROUP>_PER_HOUR`.
 
 ## Before deploying
 
@@ -17,5 +17,5 @@ On Vercel the client IP comes only from `x-vercel-forwarded-for`. Anywhere else,
 ## Operating notes
 
 - Everyone behind one campus Wi-Fi or NAT shares a quota, so tune the budgets against real demand. IP limits cannot tell a busy campus from a scraper, or stop distributed scraping.
-- Each charged request is one Redis REST call, but Upstash bills each command the Lua script runs (about 9–13 per accepted request). See [command accounting](https://upstash.com/docs/redis/sdks/ratelimit-ts/costs).
-- `NEXT_PUBLIC_DATA_KEY` ships to the browser, and the MCP and REST endpoints return plaintext within their quotas. These limits slow extraction; they are not authorization.
+- Each charged request is one Redis REST call, but Upstash bills each command the Lua script runs (about 9 per accepted request). See [command accounting](https://upstash.com/docs/redis/sdks/ratelimit-ts/costs).
+- `NEXT_PUBLIC_DATA_KEY` ships to the browser, and the MCP endpoint returns plaintext within its quota. These limits slow extraction; they are not authorization.

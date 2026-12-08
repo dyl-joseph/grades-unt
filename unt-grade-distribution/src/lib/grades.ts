@@ -12,16 +12,6 @@ export const GRADE_ORDER = [
 
 export type GradeCounts = Record<(typeof GRADE_ORDER)[number], number>;
 
-export const LETTER_GRADES = ["A", "B", "C", "D", "F"] as const;
-
-export const GRADE_POINTS: Record<string, number> = {
-  A: 4.0,
-  B: 3.0,
-  C: 2.0,
-  D: 1.0,
-  F: 0.0,
-};
-
 export const GRADE_COLORS: Record<string, string> = {
   A: "#22c55e",
   B: "#facc15",

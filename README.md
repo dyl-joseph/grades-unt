@@ -6,9 +6,7 @@ You do not always know what you are signing up for until it is too late. `grades
 
 **Live site:** [untgrades.app](https://untgrades.app)
 
-The Next.js app lives in `unt-grade-distribution/`; the Chrome extension lives in `extension/`.
-
-The public website reads **encrypted static data deployed with the site**, not live Postgres queries; the browser decrypts each course with `NEXT_PUBLIC_DATA_KEY`. Agents can query the same data through the read-only [MCP endpoint](unt-grade-distribution/public/llms.txt). Requests are rate-limited, and production needs a shared Redis REST counter before deployment ([RATE_LIMITS.md](unt-grade-distribution/RATE_LIMITS.md)). Client-side encryption is not access control.
+The Next.js app in `unt-grade-distribution/` reads **encrypted static data deployed with the site**; the browser decrypts each course with `NEXT_PUBLIC_DATA_KEY`. The [architecture guide](DOCUMENTATION.md) follows a lookup through the code. Agents can query the same data through the read-only [MCP endpoint](unt-grade-distribution/public/llms.txt). Requests are rate-limited, and production needs a shared Redis REST counter before deployment ([RATE_LIMITS.md](unt-grade-distribution/RATE_LIMITS.md)). Client-side encryption is not access control.
 
 ## Development workflow
 

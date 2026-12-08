@@ -1,12 +1,6 @@
 export default function Loading() {
   return (
     <main className="relative min-h-[calc(100dvh-4rem-1px)] overflow-hidden px-4 py-8 md:px-6 lg:px-8">
-      <div className="compare-decoration pointer-events-none absolute inset-0 opacity-60 dark:opacity-80">
-        <div className="absolute left-[-10%] top-[-8%] h-72 w-72 rounded-full bg-green-400/15 blur-3xl" />
-        <div className="absolute right-[-8%] top-[18%] h-80 w-80 rounded-full bg-jungle-gold/10 blur-3xl" />
-        <div className="absolute bottom-[-12%] left-[20%] h-96 w-96 rounded-full bg-primary/10 blur-3xl" />
-      </div>
-
       <div className="relative mx-auto flex w-full max-w-7xl flex-col gap-8">
         <header className="mx-auto flex max-w-4xl flex-col items-center text-center">
           <div className="mb-4 h-6 w-48 animate-pulse rounded-full bg-ui-raised" />

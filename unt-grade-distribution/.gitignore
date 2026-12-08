@@ -11,6 +11,7 @@
 
 /prisma/data
 
+# next.js
 /.next/
 /out/
 
@@ -33,3 +34,5 @@ next-env.d.ts
 
 /test-results/
 /playwright-report/
+
+/dependency-graph*.html

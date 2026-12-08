@@ -3,7 +3,6 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { parse } = require('csv-parse/sync');
-const { randomUUID } = require('crypto');
 const { spotKey } = require('./convert-spot');
 
 const GRADE_COLUMNS = ['A', 'B', 'C', 'D', 'F', 'P', 'NP', 'W', 'I'];
@@ -40,10 +39,6 @@ function sectionRowsFromCsv(file, csv) {
     if (!String(row.YEAR).trim() || !String(row.TERM).trim()) throw new Error(`${file} row ${index + 2}: YEAR and TERM are required`);
   });
   return rows;
-}
-
-function ensureDir(d) {
-  if (!fs.existsSync(d)) fs.mkdirSync(d, { recursive: true });
 }
 
 function b64(buf) {
@@ -224,7 +219,7 @@ async function main() {
   const buildDir = path.join(path.dirname(OUT_DIR), `.encrypted-build-${process.pid}`);
   const buildBlobsDir = path.join(buildDir, 'blobs');
   fs.rmSync(buildDir, { recursive: true, force: true });
-  ensureDir(buildBlobsDir);
+  fs.mkdirSync(buildBlobsDir, { recursive: true });
 
   try {
     const manifest = [];
@@ -233,7 +228,7 @@ async function main() {
       const filteredCourse = courseWithGradedSections(course);
       if (filteredCourse.sections.length === 0) continue;
 
-      const id = randomUUID().replace(/-/g, '');
+      const id = crypto.randomUUID().replace(/-/g, '');
       const outName = `${id}.bin`;
       const metaName = `${id}.meta.json`;
       const salt = crypto.randomBytes(16);

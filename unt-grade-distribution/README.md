@@ -1,6 +1,6 @@
 # UNT Grade Distribution
 
-Next.js app for browsing UNT grade distributions by course and instructor. Pages read the encrypted static data in `public/encrypted/` (see [ENCRYPT_README.md](ENCRYPT_README.md)).
+Next.js app for browsing UNT grade distributions by course and instructor. Pages read the encrypted static data in `public/encrypted/` (see [ENCRYPT_README.md](ENCRYPT_README.md)). The [architecture guide](../DOCUMENTATION.md) follows a lookup through the code.
 
 ## MCP server
 

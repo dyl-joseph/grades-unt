@@ -3,42 +3,27 @@
 import Link from "next/link";
 import GpaBadge from "./GpaBadge";
 import LazyChart from "./LazyChart";
-import { calculateGPA, toChartData } from "@/lib/grades";
+import { calculateGPA, toChartData, type GradeData } from "@/lib/grades";
 import ShareButton from "./ShareButton";
 import { toInstructorSlug } from "@/lib/encryptedData";
 import { semesterLabel } from "@/lib/semester";
 import type { SpotSummary } from "@/lib/spot";
 import SpotRating from "./SpotRating";
 
-type SectionCardData = {
-  id: number | string;
+type SectionCardData = GradeData & {
   sectionNumber: string;
-  instructorId?: number | string;
   instructor: { firstName: string; lastName: string };
-  course: { prefix: string; number: string; title?: string };
   year?: string | null;
   term?: string | null;
-  gradeA: number;
-  gradeB: number;
-  gradeC: number;
-  gradeD: number;
-  gradeF: number;
-  gradeP: number;
-  gradeNP: number;
-  gradeW: number;
-  gradeI: number;
-  totalEnroll: number;
   spot?: SpotSummary | null;
 };
 
 interface SectionCardProps {
   section: SectionCardData;
-  showCourse?: boolean;
 }
 
 export default function SectionCard({
   section,
-  showCourse = false,
 }: SectionCardProps) {
   const gpa = calculateGPA(section);
   const chartData = toChartData(section);
@@ -52,14 +37,6 @@ export default function SectionCard({
     <div className="section-card min-w-0 rounded-xl border p-4 shadow-sm transition-shadow hover:shadow-md border-ui-border bg-ui-surface">
       <div className="mb-3 flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          {showCourse && (
-            <Link
-              href={`/course/${section.course.prefix}/${section.course.number}`}
-              className="text-sm font-medium hover:underline text-ui-accent"
-            >
-              {section.course.prefix} {section.course.number}
-            </Link>
-          )}
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <span className="semester-label max-w-full break-words rounded-full px-2 py-0.5 text-xs font-semibold bg-ui-raised text-ui-text">
               {semester}

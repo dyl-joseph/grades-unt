@@ -1,5 +1,5 @@
-export type SearchKind = "course" | "instructor" | "mixed" | "unknown";
-export type SearchSource = "site" | "compare" | "api" | "other";
+type SearchKind = "course" | "instructor" | "mixed" | "unknown";
+type SearchSource = "site" | "compare" | "api" | "other";
 
 export type SearchLogPayload = {
   rawQuery?: unknown;

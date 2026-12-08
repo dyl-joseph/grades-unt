@@ -1,49 +1,29 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isSiteOrigin } from "./lib/cors";
 import { checkRequestLimit } from "./lib/rate-limit";
 
-const LOCKED_EXTENSION_ID = process.env.CHROME_EXTENSION_ID ?? "";
-
-function isAllowedOrigin(origin: string): boolean {
-  if (origin === "https://untgrades.app" || origin === "https://www.untgrades.app") return true;
-  if (origin.startsWith("chrome-extension://")) {
-    const originId = origin.replace("chrome-extension://", "").replace(/\/.*$/, "");
-    if (process.env.NODE_ENV !== "production") return true;
-    if (LOCKED_EXTENSION_ID && originId === LOCKED_EXTENSION_ID) return true;
-    if (!LOCKED_EXTENSION_ID) return true;
-  }
-  return false;
-}
-
-function corsHeaders(request: NextRequest): Headers {
-  const isMcp = request.nextUrl.pathname === "/api/mcp";
-  const origin = request.headers.get("origin") ?? "";
-  const headers = new Headers();
-  if (origin && isAllowedOrigin(origin)) {
-    headers.set("Access-Control-Allow-Origin", origin);
-    headers.set("Vary", "Origin");
-  }
-  headers.set("Access-Control-Allow-Methods", isMcp ? "GET, POST, DELETE, OPTIONS" : "GET, POST, OPTIONS");
-  headers.set("Access-Control-Allow-Headers", isMcp ? "Content-Type, MCP-Protocol-Version, MCP-Session-Id, Last-Event-ID" : "Content-Type, X-Extension-ID, X-Install-ID");
-  headers.set("Access-Control-Expose-Headers", "Retry-After, X-RateLimit-Remaining, MCP-Session-Id");
-  headers.set("Access-Control-Max-Age", "86400");
-  return headers;
-}
-
 export async function proxy(request: NextRequest) {
-  const cors = corsHeaders(request);
-  if (request.method === "OPTIONS") {
-    return new NextResponse(null, { status: 204, headers: cors });
-  }
+  const { group, headers, rejection } = await checkRequestLimit(request);
+  if (!group) return NextResponse.next();
 
-  const { headers, rejection } = await checkRequestLimit(request);
-  const response = rejection ?? NextResponse.next();
+  const preflight = request.method === "OPTIONS";
+  const response = preflight ? new NextResponse(null, { status: 204 }) : rejection ?? NextResponse.next();
   for (const [name, value] of headers) response.headers.set(name, value);
-  if (request.nextUrl.pathname.startsWith("/api/")) {
-    for (const [name, value] of cors) response.headers.set(name, value);
+  const isMcp = group === "mcp";
+  if (preflight || isMcp || group === "log") {
+    const origin = request.headers.get("origin");
+    if (origin && isSiteOrigin(origin, request.nextUrl.origin)) {
+      response.headers.set("Access-Control-Allow-Origin", origin);
+      response.headers.set("Vary", "Origin");
+    }
+    response.headers.set("Access-Control-Allow-Methods", isMcp ? "GET, POST, DELETE, OPTIONS" : "GET, POST, OPTIONS");
+    response.headers.set("Access-Control-Allow-Headers", isMcp ? "Content-Type, MCP-Protocol-Version, MCP-Session-Id, Last-Event-ID" : "Content-Type");
+    response.headers.set("Access-Control-Expose-Headers", "Retry-After, X-RateLimit-Remaining, MCP-Session-Id");
+    response.headers.set("Access-Control-Max-Age", "86400");
   }
   return response;
 }
 
 export const config = {
-  matcher: ["/api/:path*", "/encrypted/:path*", "/:path(.*%.*)"],
+  matcher: ["/api/mcp", "/api/search-log", "/encrypted/:path*", "/:path(.*%.*)"],
 };

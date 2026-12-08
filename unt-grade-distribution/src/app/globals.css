@@ -17,20 +17,10 @@
   --color-ui-selected: #e2e8d8;
   --color-ui-shadow: #2a21141f;
   --color-primary: #1B5E20;
-  --color-primary-light: #2E7D32;
   --color-primary-dark: #0D3B13;
-  --color-accent: #A5D6A7;
-  --color-accent-light: #C8E6C9;
   --color-jungle-canopy: #0A2F11;
-  --color-jungle-leaf: #388E3C;
   --color-jungle-moss: #33691E;
-  --color-jungle-earth: #3E2723;
-  --color-jungle-bark: #4E342E;
   --color-jungle-gold: #F9A825;
-  --color-jungle-vine: #558B2F;
-  --color-jungle-tan: #E8DCCA;
-  --color-jungle-tan-light: #E8DCC8;
-  --color-jungle-tan-dark: #BBA882;
 }
 
 .dark {
@@ -70,7 +60,7 @@ body {
   text-wrap: balance;
 }
 
-:is(.glass-glossy, .glass-navbar-search) {
+.glass-glossy {
   background: var(--color-ui-surface);
   box-shadow: none;
   backdrop-filter: none;

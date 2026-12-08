@@ -1,19 +1,11 @@
-import { calculateGPA, gpaColor } from "@/lib/grades";
-import type { GradeData } from "@/lib/grades";
+import { gpaColor } from "@/lib/grades";
 
-interface GpaBadgeProps {
-  gpa?: number | null;
-  data?: GradeData;
-  label?: string;
-}
-
-export default function GpaBadge({ gpa, data, label = "Average GPA" }: GpaBadgeProps) {
-  const value = gpa !== undefined ? gpa : data ? calculateGPA(data) : null;
-  const colorClass = gpaColor(value);
-  const displayValue = value !== null ? value.toFixed(2) : "N/A";
+export default function GpaBadge({ gpa }: { gpa: number | null }) {
+  const colorClass = gpaColor(gpa);
+  const displayValue = gpa !== null ? gpa.toFixed(2) : "N/A";
 
   return (
-    <span className="gpa-badge group relative inline-flex" tabIndex={0} aria-label={`${label}: ${displayValue}`}>
+    <span className="gpa-badge group relative inline-flex" tabIndex={0} aria-label={`Average GPA: ${displayValue}`}>
       <span className={`gpa-value inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${colorClass}`}>
         {displayValue}
       </span>
@@ -21,7 +13,7 @@ export default function GpaBadge({ gpa, data, label = "Average GPA" }: GpaBadgeP
         role="tooltip"
         className="pointer-events-none absolute left-1/2 top-full z-20 mt-1 hidden -translate-x-1/2 whitespace-nowrap rounded px-2 py-1 text-xs font-medium shadow-lg group-hover:block group-focus:block bg-ui-raised text-ui-text"
       >
-        {label}
+        Average GPA
       </span>
     </span>
   );

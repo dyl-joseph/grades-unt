@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import Navbar from "@/components/Navbar";
-import Providers from "@/components/Providers";
+import { SavedCoursesProvider } from "@/context/SavedCoursesContext";
 import FallingLeaves from "@/components/FallingLeaves";
 import Starfield from "@/components/Starfield";
 import KofiWidget from "@/components/KofiWidget";
@@ -32,10 +32,10 @@ export default function RootLayout({
       >
         <FallingLeaves />
         <Starfield />
-        <Providers>
+        <SavedCoursesProvider>
           <Navbar />
           <main className="relative z-20 pb-[72px] sm:pb-0">{children}</main>
-        </Providers>
+        </SavedCoursesProvider>
         <KofiWidget />
         <Analytics />
         <SpeedInsights />

@@ -13,7 +13,7 @@ const production = { NODE_ENV: "production", VERCEL: "1" };
 const clientHeaders = (extra: HeadersInit = {}) => new Headers({
   "x-vercel-forwarded-for": "203.0.113.7", ...Object.fromEntries(new Headers(extra)),
 });
-const request = (path = "/api/search", extra: HeadersInit = {}, method = "GET") =>
+const request = (path = "/api/mcp", extra: HeadersInit = {}, method = "GET") =>
   new Request(`https://example.test${path}`, { headers: clientHeaders(extra), method });
 const bucket = (key: string, limit: number, windowMs = MINUTE): Bucket => ({ key, limit, windowMs });
 
@@ -58,14 +58,11 @@ test("limit groups cover API aliases, manifest, blobs, and metadata without matc
     "/encrypted/manifest.json": "manifest",
     "/encrypted": "data", "/encrypted/": "data",
     "/encrypted/blobs/course.bin": "data", "/encrypted/blobs/course.meta.json": "data",
-    "/api": "api", "/api/": "api", "/api/search": "api",
-    "/api/course/CS/1010": "api", "/api/instructor/42": "api",
-    "/api/mcp": "mcp", "/api/mcp/": "mcp", "/api/mcp/nested": "mcp",
+    "/api/mcp": "mcp", "/api/mcp/": "mcp",
     "/api/search-log": "log", "/api/search-log/": "log",
-    "/api/mcp-lookalike": "api", "/api/search-log-lookalike": "api",
   } as const;
   for (const [path, group] of Object.entries(groups)) assert.equal(limitGroup(path), group, path);
-  for (const path of ["/", "/about", "/apiary", "/encrypted-other/course.bin", "/_next/static/chunk.js"]) {
+  for (const path of ["/", "/about", "/apiary", "/api/mcp-lookalike", "/api/search-log-lookalike", "/api/mcp/nested", "/encrypted-other/course.bin", "/_next/static/chunk.js"]) {
     assert.equal(limitGroup(path), null, path);
   }
 });
@@ -76,7 +73,6 @@ test("percent-encoded aliases retain the canonical protection group and quota", 
     { canonical: "/encrypted/blobs/course.bin", aliases: ["/%65ncrypted/blobs/course.bin", "/encrypted/blobs/%63ourse.bin", "/encrypted%2fblobs/course.meta.json"], name: "DATA" },
     { canonical: "/api/mcp", aliases: ["/%61pi/mcp", "/api%2fmcp", "/api/%6dcp/", "/api/mcp?bust=1"], name: "MCP" },
     { canonical: "/api/search-log", aliases: ["/%61pi/search-log", "/api%2fsearch-log", "/api/search-%6cog/"], name: "LOG" },
-    { canonical: "/api/search", aliases: ["/%61pi/search", "/api%2fsearch", "/api/%73earch?q=other"], name: "API" },
   ];
   for (const { canonical, aliases, name } of cases) {
     const store = new MemoryLimitStore(() => 0);
@@ -100,8 +96,8 @@ test("IPv6 equivalent spellings and rotating /64 hosts share a normalized identi
 test("IPv4-mapped IPv6 and plain IPv4 cannot obtain separate budgets", () => {
   for (const ip of ["203.0.113.7", "::ffff:203.0.113.7", "0:0:0:0:0:FFFF:cb00:7107", "::ffff:cb00:7107"]) {
     assert.equal(normalizeClientIp(ip), "203.0.113.7");
-    assert.deepEqual(requestBuckets(clientHeaders({ "x-vercel-forwarded-for": ip }), "api", production),
-      requestBuckets(clientHeaders(), "api", production));
+    assert.deepEqual(requestBuckets(clientHeaders({ "x-vercel-forwarded-for": ip }), "mcp", production),
+      requestBuckets(clientHeaders(), "mcp", production));
   }
 });
 
@@ -111,20 +107,18 @@ test("malformed, multi-hop, bracketed and port-bearing IP values are rejected", 
   }
 });
 
-test("Vercel identity ignores spoofed generic forwarding, origin, and install headers", () => {
-  const canonical = requestBuckets(clientHeaders(), "api", production);
+test("Vercel identity ignores spoofed generic forwarding and origin headers", () => {
+  const canonical = requestBuckets(clientHeaders(), "mcp", production);
   const forged = requestBuckets(clientHeaders({
     "x-forwarded-for": "198.51.100.1", "x-real-ip": "198.51.100.2",
     "forwarded": "for=198.51.100.3", "cf-connecting-ip": "198.51.100.4",
-    "origin": "chrome-extension://forged", "x-install-id": "forged-install",
-  }), "api", production);
-  assert.deepEqual(forged.slice(0, 2), canonical);
-  assert.equal(forged.length, 3);
+    "origin": "https://unrelated.example",
+  }), "mcp", production);
+  assert.deepEqual(forged, canonical);
   assert.equal(clientIdentity(clientHeaders(), { ...production, RATE_LIMIT_TRUSTED_IP_HEADER: "x-real-ip" }), "203.0.113.7");
   for (const { key } of forged) {
     assert.equal(key.includes("203.0.113.7"), false);
-    assert.equal(key.includes("forged-install"), false);
-    assert.match(key, /^unt-grades:\{[a-f0-9]{64}\}:api:/);
+    assert.match(key, /^unt-grades:\{[a-f0-9]{64}\}:mcp:/);
   }
 });
 
@@ -135,7 +129,7 @@ test("production and Vercel fail closed when the trusted IP is absent or invalid
     for (const ip of [undefined, "bad-ip", "203.0.113.7, 198.51.100.9"]) {
       const headers = new Headers({ "x-forwarded-for": "203.0.113.7", "x-real-ip": "203.0.113.7" });
       if (ip) headers.set("x-vercel-forwarded-for", ip);
-      const result = await checkRequestLimit(new Request("https://example.test/api/search", { headers }), env, store);
+      const result = await checkRequestLimit(new Request("https://example.test/api/mcp", { headers }), env, store);
       assert.equal(result.rejection?.status, 503);
       assertUncacheable(result.rejection!);
     }
@@ -150,67 +144,42 @@ test("self-hosted production uses only its explicitly configured trusted header"
   assert.equal(clientIdentity(new Headers(), { NODE_ENV: "test" }), "local-development");
 });
 
-test("missing, rotating, and reused install IDs cannot reset the primary IP budget", async () => {
-  const env = { ...production, RATE_LIMIT_API_PER_MINUTE: "3", RATE_LIMIT_API_PER_HOUR: "100", RATE_LIMIT_INSTALL_PER_MINUTE: "100" };
-  const store = new MemoryLimitStore(() => 0);
-  for (const install of [undefined, "install-a", "install-b"]) {
-    const headers: HeadersInit = install ? { "x-install-id": install } : {};
-    assert.equal((await checkRequestLimit(request("/api/search", headers), env, store)).rejection, undefined);
-  }
-  for (const install of [undefined, "install-c", "install-a"]) {
-    const headers: HeadersInit = install ? { "x-install-id": install } : {};
-    assert.equal((await checkRequestLimit(request("/api/search", headers), env, store)).rejection?.status, 429);
-  }
-  assert.equal((await checkRequestLimit(request("/api/search", { "x-vercel-forwarded-for": "203.0.113.8" }), env, store)).rejection, undefined);
-});
-
-test("install limits are supplemental and rejecting an install does not charge the IP", async () => {
-  const env = { ...production, RATE_LIMIT_API_PER_MINUTE: "3", RATE_LIMIT_API_PER_HOUR: "10", RATE_LIMIT_INSTALL_PER_MINUTE: "1" };
-  const store = new MemoryLimitStore(() => 0);
-  const installed = request("/api/search", { "x-install-id": "same-install" });
-  assert.equal((await checkRequestLimit(installed, env, store)).rejection, undefined);
-  for (let i = 0; i < 10; i++) assert.equal((await checkRequestLimit(installed, env, store)).rejection?.status, 429);
-  assert.equal((await checkRequestLimit(request(), env, store)).rejection, undefined);
-  assert.equal((await checkRequestLimit(request(), env, store)).rejection, undefined);
-  assert.equal((await checkRequestLimit(request(), env, store)).rejection?.status, 429);
-});
-
 test("path aliases and query/cache-busting changes share the same group budget", async () => {
   const store = new MemoryLimitStore(() => 0);
-  const env = { ...production, RATE_LIMIT_API_PER_MINUTE: "3" };
-  for (const path of ["/api/search?q=CS1010", "/api/search/?q=cs%201010", "/api/course/cs/1010?bust=1"]) {
+  const env = { ...production, RATE_LIMIT_DATA_PER_MINUTE: "3" };
+  for (const path of ["/encrypted/blobs/a.bin?x=1", "/encrypted/blobs/b.bin?x=2", "/encrypted/blobs/b.meta.json"]) {
     assert.equal((await checkRequestLimit(request(path), env, store)).rejection, undefined, path);
   }
-  for (const path of ["/api/course/CS/1010", "/api/instructor/23?bust=2", "/api/search?q=other"]) {
+  for (const path of ["/encrypted/blobs/a.bin", "/encrypted/blobs/b.meta.json?x=3", "/encrypted/blobs/c.bin"]) {
     assert.equal((await checkRequestLimit(request(path), env, store)).rejection?.status, 429, path);
   }
   assert.equal((await checkRequestLimit(request("/encrypted/manifest.json"), env, store)).rejection, undefined);
 });
 
 test("IPv6 address rotation inside one /64 does not evade request quotas", async () => {
-  const env = { ...production, RATE_LIMIT_API_PER_MINUTE: "1" };
+  const env = { ...production, RATE_LIMIT_MCP_PER_MINUTE: "1" };
   const store = new MemoryLimitStore(() => 0);
-  assert.equal((await checkRequestLimit(request("/api/search", { "x-vercel-forwarded-for": "2001:db8:1:2::1" }), env, store)).rejection, undefined);
-  assert.equal((await checkRequestLimit(request("/api/search", { "x-vercel-forwarded-for": "2001:0db8:1:2:ffff::abcd" }), env, store)).rejection?.status, 429);
-  assert.equal((await checkRequestLimit(request("/api/search", { "x-vercel-forwarded-for": "2001:db8:1:3::1" }), env, store)).rejection, undefined);
+  assert.equal((await checkRequestLimit(request("/api/mcp", { "x-vercel-forwarded-for": "2001:db8:1:2::1" }), env, store)).rejection, undefined);
+  assert.equal((await checkRequestLimit(request("/api/mcp", { "x-vercel-forwarded-for": "2001:0db8:1:2:ffff::abcd" }), env, store)).rejection?.status, 429);
+  assert.equal((await checkRequestLimit(request("/api/mcp", { "x-vercel-forwarded-for": "2001:db8:1:3::1" }), env, store)).rejection, undefined);
 });
 
 test("namespace, client, and endpoint group isolation preserve one cluster hash slot per request", () => {
-  const base = requestBuckets(clientHeaders({ "x-install-id": "one" }), "api", production);
+  const base = requestBuckets(clientHeaders(), "mcp", production);
   const tags = base.map(({ key }) => key.match(/\{([^}]+)\}/)?.[1]);
   assert.equal(new Set(tags).size, 1);
   assert.ok(tags[0]);
   for (const alternative of [
     requestBuckets(clientHeaders(), "data", production),
-    requestBuckets(clientHeaders(), "api", { ...production, RATE_LIMIT_NAMESPACE: "preview" }),
-    requestBuckets(clientHeaders({ "x-vercel-forwarded-for": "203.0.113.8" }), "api", production),
+    requestBuckets(clientHeaders(), "mcp", { ...production, RATE_LIMIT_NAMESPACE: "preview" }),
+    requestBuckets(clientHeaders({ "x-vercel-forwarded-for": "203.0.113.8" }), "mcp", production),
   ]) assert.notEqual(alternative[0].key, base[0].key);
 });
 
 test("invalid rate-limit settings fail closed instead of disabling protection", async () => {
   const store = new MemoryLimitStore(() => 0);
   for (const value of ["", "0", "-1", "1.5", "NaN", "Infinity", "9007199254740992"]) {
-    const result = await checkRequestLimit(request(), { ...production, RATE_LIMIT_API_PER_MINUTE: value }, store);
+    const result = await checkRequestLimit(request(), { ...production, RATE_LIMIT_MCP_PER_MINUTE: value }, store);
     assert.equal(result.rejection?.status, 503, value);
   }
 });
@@ -218,7 +187,7 @@ test("invalid rate-limit settings fail closed instead of disabling protection", 
 test("429 returns rounded-up Retry-After and prevents browser and CDN caching", async () => {
   let now = 0;
   const store = new MemoryLimitStore(() => now);
-  const env = { ...production, RATE_LIMIT_API_PER_MINUTE: "1" };
+  const env = { ...production, RATE_LIMIT_MCP_PER_MINUTE: "1" };
   const allowed = await checkRequestLimit(request(), env, store);
   assert.equal(allowed.headers.get("x-ratelimit-remaining"), "0");
   assert.equal(allowed.headers.has("cache-control"), false);
@@ -268,12 +237,11 @@ test("Vercel build guard accepts complete HTTPS config without contacting Redis"
   assert.doesNotThrow(() => assertVercelRateLimitConfiguration({ NODE_ENV: "production" }));
 });
 
-test("Vercel build guard validates every endpoint quota and supplemental install quota", () => {
+test("Vercel build guard validates every endpoint quota", () => {
   const env = { ...production, RATE_LIMIT_REDIS_REST_URL: "https://redis.example.test", RATE_LIMIT_REDIS_REST_TOKEN: "fake-token" };
-  const names = ["MANIFEST", "DATA", "API", "MCP", "LOG"].flatMap((group) => [
+  const names = ["MANIFEST", "DATA", "MCP", "LOG"].flatMap((group) => [
     `RATE_LIMIT_${group}_PER_MINUTE`, `RATE_LIMIT_${group}_PER_HOUR`,
   ]);
-  names.push("RATE_LIMIT_INSTALL_PER_MINUTE");
   for (const name of names) {
     assert.throws(() => assertVercelRateLimitConfiguration({ ...env, [name]: "0" }), /Invalid rate-limit configuration/, name);
     assert.doesNotThrow(() => assertVercelRateLimitConfiguration({ ...env, [name]: "1" }), name);
@@ -292,7 +260,7 @@ test("store failure produces a generic uncacheable 503 without leaking secrets",
 test("OPTIONS and unrelated paths never consult identity, consume quota, or fetch Redis", async () => {
   let calls = 0;
   const store: LimitStore = { async consume() { calls++; throw new Error("must not consume"); } };
-  for (const path of ["/api/search", "/api/mcp", "/api/search-log", "/encrypted/manifest.json", "/encrypted/blobs/course.bin"]) {
+  for (const path of ["/api/mcp", "/api/search-log", "/encrypted/manifest.json", "/encrypted/blobs/course.bin"]) {
     const result = await checkRequestLimit(new Request(`https://example.test${path}`, { method: "OPTIONS" }), production, store);
     assert.equal(result.rejection, undefined);
     assert.equal([...result.headers].length, 0);
@@ -318,7 +286,7 @@ test("memory windows reset at exact minute/hour boundaries and denials do not ex
   assert.equal((await store.consume(buckets)).allowed, true);
 });
 
-test("atomic rejection never charges another bucket or creates a rotating install bucket", async () => {
+test("atomic rejection never charges another bucket or creates keys on denial", async () => {
   const store = new MemoryLimitStore(() => 0, 2);
   assert.equal((await store.consume([bucket("exhausted", 1)])).allowed, true);
   for (let i = 0; i < 100; i++) {
@@ -357,23 +325,20 @@ test("capacity failure is atomic and does not partially charge existing buckets"
   assert.equal((await store.consume([bucket("new-a", 1)])).allowed, true);
 });
 
-test("174 genuine course blob/metadata files fit in the default browser and extension data budget", async () => {
+test("174 genuine course blob/metadata files fit in the default browser data budget", async () => {
   const root = new URL("../../public/encrypted/", import.meta.url);
   const manifest = JSON.parse(await readFile(new URL("manifest.json", root), "utf8")) as { id: string }[];
   assert.ok(manifest.length >= 87);
   const paths = manifest.slice(0, 87).flatMap(({ id }) => [`blobs/${id}`, `blobs/${id.replace(/\.bin$/, ".meta.json")}`]);
   assert.equal(new Set(paths).size, 174);
   await Promise.all(paths.map((path) => access(new URL(path, root))));
-  const installs: HeadersInit[] = [{}, { "x-install-id": "genuine-extension-install" }];
-  for (const extra of installs) {
-    const store = new MemoryLimitStore(() => 0);
-    const results = await Promise.all(paths.map((path) => checkRequestLimit(request(`/encrypted/${path}`, extra), production, store)));
-    assert.equal(results.filter((result) => result.rejection).length, 0);
-  }
+  const store = new MemoryLimitStore(() => 0);
+  const results = await Promise.all(paths.map((path) => checkRequestLimit(request(`/encrypted/${path}`), production, store)));
+  assert.equal(results.filter((result) => result.rejection).length, 0);
 });
 
 test("Redis uses one atomic EVAL, shared-slot keys, HTTPS, no cache, and a timeout", async () => {
-  const buckets = requestBuckets(clientHeaders({ "x-install-id": "install" }), "data", production);
+  const buckets = requestBuckets(clientHeaders(), "data", production);
   let calls = 0;
   const fetcher: typeof fetch = async (url, init) => {
     calls++;
@@ -385,7 +350,7 @@ test("Redis uses one atomic EVAL, shared-slot keys, HTTPS, no cache, and a timeo
     assert.equal(new Headers(init?.headers).get("content-type"), "application/json");
     assert.deepEqual(JSON.parse(String(init?.body)), ["EVAL", CONSUME_SCRIPT, buckets.length,
       ...buckets.map(({ key }) => key), ...buckets.flatMap(({ limit, windowMs }) => [limit, windowMs])]);
-    return Response.json({ result: [1, 399, 0] });
+    return Response.json({ result: [1, 599, 0] });
   };
   const store = new RedisLimitStore("https://redis.example.test/", "test-token", fetcher);
   assert.equal((await store.consume(buckets)).allowed, true);
@@ -448,7 +413,7 @@ test("Redis rejects malformed result tuples rather than treating them as allowan
     { result: [1, "2", 0] }, { result: [2, 0, 0] }, { result: [1, -1, 0] },
     { result: [0, 0, -1] }, { result: [1, null, 0] },
     { result: [1, 1.5, 0] }, { result: [1, Number.MAX_SAFE_INTEGER + 1, 0] },
-    { result: [1, 120, 0] }, { result: [1, 121, 0] }, { result: [1, 5, 60_000] }, { result: [0, 5, 60_000] }, { result: [0, 0, 0] },
+    { result: [1, 60, 0] }, { result: [1, 61, 0] }, { result: [1, 5, 60_000] }, { result: [0, 5, 60_000] }, { result: [0, 0, 0] },
     { result: [0, 0, 1.5] },
   ]) {
     await t.test(JSON.stringify(body), async () => {

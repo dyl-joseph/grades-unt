@@ -4,9 +4,6 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 dry_run=0
 
-export DATABASE_URL="${DATABASE_URL:-postgresql://ci:ci@localhost:5432/ci}"
-export DIRECT_URL="${DIRECT_URL:-$DATABASE_URL}"
-
 usage() {
   cat <<'USAGE'
 Usage: scripts/ci-local.sh [--dry-run]
@@ -47,5 +44,3 @@ run "node --test scripts/ci-local.test.js scripts/github-ci.test.js" node --test
 run "npm --prefix unt-grade-distribution run lint -- --max-warnings 0" npm --prefix "$repo_root/unt-grade-distribution" run lint -- --max-warnings 0
 run "npm --prefix unt-grade-distribution test" npm --prefix "$repo_root/unt-grade-distribution" test
 run "npm --prefix unt-grade-distribution run build" npm --prefix "$repo_root/unt-grade-distribution" run build
-run "npm --prefix extension test" npm --prefix "$repo_root/extension" test
-run "npm --prefix extension run build" npm --prefix "$repo_root/extension" run build

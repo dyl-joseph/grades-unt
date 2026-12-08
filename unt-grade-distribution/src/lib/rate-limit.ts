@@ -3,9 +3,9 @@ import { isIP } from "node:net";
 import { NO_STORE_HEADERS } from "./no-store";
 
 type Environment = Record<string, string | undefined>;
-export type LimitGroup = "manifest" | "data" | "api" | "mcp" | "log";
+type LimitGroup = "manifest" | "data" | "mcp" | "log";
 export type Bucket = { key: string; limit: number; windowMs: number };
-export type LimitResult = { allowed: boolean; remaining: number; retryAfter: number };
+type LimitResult = { allowed: boolean; remaining: number; retryAfter: number };
 export interface LimitStore { consume(buckets: Bucket[]): Promise<LimitResult> }
 
 const MINUTE = 60_000;
@@ -13,7 +13,6 @@ const HOUR = 60 * MINUTE;
 const DEFAULTS: Record<LimitGroup, [number, number]> = {
   manifest: [120, 1_200],
   data: [600, 6_000],
-  api: [120, 1_200],
   mcp: [60, 600],
   log: [60, 600],
 };
@@ -24,9 +23,8 @@ export function limitGroup(pathname: string): LimitGroup | null {
   try { pathname = decodeURIComponent(pathname); } catch { return null; }
   if (pathname === "/encrypted/manifest.json") return "manifest";
   if (pathname === "/encrypted" || pathname.startsWith("/encrypted/")) return "data";
-  if (pathname === "/api/mcp" || pathname.startsWith("/api/mcp/")) return "mcp";
-  if (pathname === "/api/search-log" || pathname.startsWith("/api/search-log/")) return "log";
-  if (pathname === "/api" || pathname.startsWith("/api/")) return "api";
+  if (pathname === "/api/mcp" || pathname === "/api/mcp/") return "mcp";
+  if (pathname === "/api/search-log" || pathname === "/api/search-log/") return "log";
   return null;
 }
 
@@ -79,19 +77,10 @@ export function requestBuckets(headers: Headers, group: LimitGroup, env: Environ
   const prefix = `${namespace}:{${ip}}:${group}`;
   const [minute, hour] = DEFAULTS[group];
   const name = group.toUpperCase();
-  const buckets: Bucket[] = [
+  return [
     { key: `${prefix}:minute`, limit: positiveInteger(env[`RATE_LIMIT_${name}_PER_MINUTE`], minute), windowMs: MINUTE },
     { key: `${prefix}:hour`, limit: positiveInteger(env[`RATE_LIMIT_${name}_PER_HOUR`], hour), windowMs: HOUR },
   ];
-  const install = headers.get("x-install-id");
-  if (install) {
-    buckets.push({
-      key: `${prefix}:install:${digest(install)}:minute`,
-      limit: positiveInteger(env.RATE_LIMIT_INSTALL_PER_MINUTE, group === "data" ? 400 : 100),
-      windowMs: MINUTE,
-    });
-  }
-  return buckets;
 }
 
 export const CONSUME_SCRIPT = `
@@ -186,7 +175,7 @@ function configuredStore(env: Environment): LimitStore {
 export function assertVercelRateLimitConfiguration(env: Environment = process.env) {
   if (env.VERCEL !== "1") return;
   configuredStore(env);
-  const headers = new Headers({ "x-vercel-forwarded-for": "192.0.2.1", "x-install-id": "configuration-check" });
+  const headers = new Headers({ "x-vercel-forwarded-for": "192.0.2.1" });
   for (const group of Object.keys(DEFAULTS) as LimitGroup[]) requestBuckets(headers, group, env);
 }
 
@@ -196,21 +185,21 @@ export async function checkRequestLimit(
   request: Request,
   env: Environment = process.env,
   store?: LimitStore,
-): Promise<{ headers: Headers; rejection?: Response }> {
+): Promise<{ group: LimitGroup | null; headers: Headers; rejection?: Response }> {
   const group = limitGroup(new URL(request.url).pathname);
   const headers = new Headers();
-  if (!group || request.method === "OPTIONS") return { headers };
+  if (!group || request.method === "OPTIONS") return { group, headers };
   try {
     const buckets = requestBuckets(request.headers, group, env);
     const result = await (store ?? configuredStore(env)).consume(buckets);
     headers.set("X-RateLimit-Remaining", String(result.remaining));
-    if (result.allowed) return { headers };
+    if (result.allowed) return { group, headers };
     for (const [name, value] of Object.entries(NO_STORE_HEADERS)) headers.set(name, value);
     headers.set("Retry-After", String(result.retryAfter));
-    return { headers, rejection: Response.json({ error: "Rate limit exceeded. Please retry later." }, { status: 429, headers }) };
+    return { group, headers, rejection: Response.json({ error: "Rate limit exceeded. Please retry later." }, { status: 429, headers }) };
   } catch {
     for (const [name, value] of Object.entries(NO_STORE_HEADERS)) headers.set(name, value);
     headers.set("Retry-After", "30");
-    return { headers, rejection: Response.json({ error: "Request protection is temporarily unavailable. Please retry later." }, { status: 503, headers }) };
+    return { group, headers, rejection: Response.json({ error: "Request protection is temporarily unavailable. Please retry later." }, { status: 503, headers }) };
   }
 }

@@ -21,7 +21,6 @@ function toSectionModel(course: EncryptedCourse) {
     year: s.year,
     term: s.term,
     instructor: s.instructor,
-    course: { prefix: course.prefix, number: course.number, title: course.title },
     spot: s.spot ?? null,
     ...toGradeData(s.grades),
   }));
@@ -166,16 +165,7 @@ export default function CourseClient() {
               number: course.number,
               title: course.title,
               gpa: overallGPA,
-              gradeA: aggregate.gradeA,
-              gradeB: aggregate.gradeB,
-              gradeC: aggregate.gradeC,
-              gradeD: aggregate.gradeD,
-              gradeF: aggregate.gradeF,
-              gradeP: aggregate.gradeP,
-              gradeNP: aggregate.gradeNP,
-              gradeW: aggregate.gradeW,
-              gradeI: aggregate.gradeI,
-              totalEnroll: aggregate.totalEnroll,
+              ...aggregate,
               sectionCount: sections.length,
             }}
           />
