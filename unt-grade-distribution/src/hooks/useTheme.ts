@@ -32,10 +32,12 @@ function getSnapshot() {
 }
 
 export function useTheme() {
-  const isDark = useSyncExternalStore(subscribe, getSnapshot, () => false);
+  const snapshot = useSyncExternalStore<boolean | null>(subscribe, getSnapshot, () => null);
+  const isDark = snapshot ?? false;
 
   return {
     isDark,
+    hasClientSnapshot: snapshot !== null,
     chartColors: {
       axisStroke: isDark ? "#acb8b1" : "#374151",
       tooltipBg: isDark ? "#212925" : "#ffffff",
