@@ -1,7 +1,34 @@
 import { createCipheriv, pbkdf2Sync } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { PNG } from "pngjs";
-import { test, expect, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { test as base, expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 import type { EncryptedCourse } from "../src/lib/encryptedData";
+
+const test = base.extend({
+  launchOptions: [async ({ browserName, launchOptions }, runWithLaunchOptions) => {
+    if (process.platform !== "darwin" || browserName !== "firefox") {
+      await runWithLaunchOptions(launchOptions);
+      return;
+    }
+
+    const firefoxDataDir = await mkdtemp(join(tmpdir(), "unt-scroll-firefox-"));
+    try {
+      await runWithLaunchOptions({
+        ...launchOptions,
+        env: {
+          ...process.env,
+          ...launchOptions.env,
+          MOZ_APP_DATA: firefoxDataDir,
+          MOZ_LOCAL_APP_DATA: firefoxDataDir,
+        },
+      });
+    } finally {
+      await rm(firefoxDataDir, { recursive: true, force: true });
+    }
+  }, { scope: "worker" }],
+});
 
 const course: EncryptedCourse = {
   prefix: "CSCE", number: "1010", title: "DISCOVERING CS",
@@ -23,12 +50,25 @@ async function expectPaintedChart(page: Page, chart: Locator, testInfo: TestInfo
     const bounds = await chart.boundingBox();
     const viewport = page.viewportSize();
     if (!bounds || !viewport) return 0;
-    // Capture the viewport without screenshot() scrolling an element back into view.
-    const image = PNG.sync.read(await page.screenshot({ path: testInfo.outputPath(`${name}.png`) }));
-    const scale = image.width / viewport.width;
+
+    const left = Math.max(0, Math.floor(bounds.x));
+    const top = Math.max(0, Math.floor(bounds.y));
+    const right = Math.min(viewport.width, Math.ceil(bounds.x + bounds.width));
+    const bottom = Math.min(viewport.height, Math.ceil(bounds.y + bounds.height));
+    if (left >= right || top >= bottom) return 0;
+
+    const clip = name === "theme-switched-at-bottom"
+      ? { x: 0, y: 0, ...viewport }
+      : { x: left, y: top, width: right - left, height: bottom - top };
+    const image = PNG.sync.read(await page.screenshot({ clip, path: testInfo.outputPath(`${name}.png`) }));
+    const scale = image.width / clip.width;
+    const firstX = Math.max(0, Math.ceil((bounds.x - clip.x) * scale));
+    const firstY = Math.max(0, Math.ceil((bounds.y - clip.y) * scale));
+    const lastX = Math.min(image.width, (bounds.x + bounds.width - clip.x) * scale);
+    const lastY = Math.min(image.height, (bounds.y + bounds.height - clip.y) * scale);
     let greenPixels = 0;
-    for (let y = Math.max(0, Math.ceil(bounds.y * scale)); y < Math.min(image.height, (bounds.y + bounds.height) * scale); y++) {
-      for (let x = Math.max(0, Math.ceil(bounds.x * scale)); x < Math.min(image.width, (bounds.x + bounds.width) * scale); x++) {
+    for (let y = firstY; y < lastY; y++) {
+      for (let x = firstX; x < lastX; x++) {
         const offset = (y * image.width + x) * 4;
         if (image.data[offset] === 34 && image.data[offset + 1] === 197 && image.data[offset + 2] === 94) greenPixels++;
       }

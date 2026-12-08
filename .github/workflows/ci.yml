@@ -53,13 +53,69 @@ jobs:
           REDIS_TEST_CONTAINER: ${{ job.services.redis.id }}
         run: npm --prefix unt-grade-distribution run test:redis
 
+  chromium-scroll:
+    name: Scroll regression (${{ matrix.project }}, ${{ matrix.shard }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium-retina]
+        shard: [1/4, 2/4, 3/4, 4/4]
+        include:
+          - project: chromium
+            shard: 1/1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: unt-grade-distribution/package-lock.json
+      - run: npm ci --prefix unt-grade-distribution
+      - name: Run Chromium scroll shard
+        env:
+          SCROLL_BUILD_SKIP_TYPECHECK: "1"
+          SCROLL_INSTALL_BROWSER: chromium
+          SCROLL_PROJECT: ${{ matrix.project }}
+          SCROLL_SHARD: ${{ matrix.shard }}
+        run: npm --prefix unt-grade-distribution run test:e2e -- --project="$SCROLL_PROJECT" --shard="$SCROLL_SHARD" --workers=2
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: scroll-regression-traces-${{ matrix.project }}-${{ strategy.job-index }}
+          path: unt-grade-distribution/test-results
+
+  firefox-scroll:
+    name: Scroll regression (firefox)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: unt-grade-distribution/package-lock.json
+      - run: npm ci --prefix unt-grade-distribution
+      - name: Run scroll regression project
+        env:
+          SCROLL_BUILD_SKIP_TYPECHECK: "1"
+          SCROLL_INSTALL_BROWSER: firefox
+        run: npm --prefix unt-grade-distribution run test:e2e -- --project=firefox --workers=2
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: scroll-regression-traces-firefox
+          path: unt-grade-distribution/test-results
+
   browser-scroll:
-    name: Scroll regression (Chromium, Firefox, WebKit)
+    name: Scroll regression (webkit)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     container:
       # Match the Playwright version in unt-grade-distribution/package-lock.json.
-      image: mcr.microsoft.com/playwright:v1.56.1-noble
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
       options: --user 1001
     steps:
       - uses: actions/checkout@v7
@@ -69,9 +125,12 @@ jobs:
           cache: npm
           cache-dependency-path: unt-grade-distribution/package-lock.json
       - run: npm ci --prefix unt-grade-distribution
-      - run: npm --prefix unt-grade-distribution run test:e2e
+      - name: Run scroll regression project
+        env:
+          SCROLL_BUILD_SKIP_TYPECHECK: "1"
+        run: npm --prefix unt-grade-distribution run test:e2e -- --project=webkit --workers=2
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: scroll-regression-traces
+          name: scroll-regression-traces-webkit
           path: unt-grade-distribution/test-results
