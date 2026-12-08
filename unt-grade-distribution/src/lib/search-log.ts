@@ -1,5 +1,5 @@
-export type SearchKind = "course" | "instructor" | "mixed" | "unknown";
-export type SearchSource = "site" | "compare" | "api" | "other";
+type SearchKind = "course" | "instructor" | "mixed" | "unknown";
+type SearchSource = "site" | "compare" | "api" | "other";
 
 export type SearchLogPayload = {
   rawQuery?: unknown;
@@ -52,7 +52,6 @@ export function buildSearchLogRow(payload: SearchLogPayload): SearchLogRow | nul
   const isCourseSearch = searchKind === "course";
   const rawQuery = asTrimmedString(payload.rawQuery);
 
-  // Instructor and mixed searches retain no identifying text or selected-instructor fields.
   if (isCourseSearch && !rawQuery) return null;
 
   return {

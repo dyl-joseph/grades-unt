@@ -7,9 +7,7 @@ Website: https://untgrades.app
 ## MCP server
 
 - Endpoint: https://untgrades.app/api/mcp
-- Protocol: MCP Streamable HTTP, hosted by the Next.js app on Vercel.
-- Data: deployed encrypted course and instructor data.
-- Configuration: set `NEXT_PUBLIC_DATA_KEY` in the Vercel project to the key used to encrypt the deployed data.
+- Protocol: MCP Streamable HTTP.
 
 ### Tools
 

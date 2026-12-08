@@ -31,26 +31,19 @@ jobs:
     env:
       CI: true
       NEXT_TELEMETRY_DISABLED: "1"
-      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
-      DIRECT_URL: postgresql://ci:ci@localhost:5432/ci
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: |
-            unt-grade-distribution/package-lock.json
-            extension/package-lock.json
+          cache-dependency-path: unt-grade-distribution/package-lock.json
 
       - name: Install web app dependencies
         run: npm ci --prefix unt-grade-distribution
-
-      - name: Install extension dependencies
-        run: npm ci --prefix extension
 
       - name: Run local CI gate
         run: scripts/ci-local.sh
@@ -64,18 +57,20 @@ jobs:
     name: Scroll regression (Chromium, Firefox, WebKit)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    container:
+      # Match the Playwright version in unt-grade-distribution/package-lock.json.
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+      options: --user 1001
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: unt-grade-distribution/package-lock.json
       - run: npm ci --prefix unt-grade-distribution
-      - run: npx playwright install --with-deps chromium firefox webkit
-        working-directory: unt-grade-distribution
       - run: npm --prefix unt-grade-distribution run test:e2e
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: scroll-regression-traces

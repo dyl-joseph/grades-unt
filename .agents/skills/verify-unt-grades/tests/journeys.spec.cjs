@@ -1,0 +1,124 @@
+const { readFile, writeFile } = require("node:fs/promises");
+const { test, expect } = require("@playwright/test");
+
+const coursePath = "/course/CSCE/1100";
+const courseHeading = "CSCE 1100 — Verification Algorithms";
+
+test.beforeEach(async ({ request }) => {
+  const manifest = JSON.parse(await readFile("public/encrypted/manifest.json", "utf8"));
+  expect(manifest).toHaveLength(2);
+  const served = await request.get("/encrypted/manifest.json");
+  expect(served.ok()).toBe(true);
+  expect(await served.json()).toEqual(manifest);
+});
+
+test("@doctor serves and decrypts the fresh course fixture", async ({ page }) => {
+  await page.goto(coursePath);
+  await expect(page.getByRole("heading", { name: courseHeading })).toBeVisible();
+  await expect(page.getByText("8 total students", { exact: true })).toBeVisible();
+});
+
+test("@search selects a course by keyboard and an instructor from the navbar", async ({ page }) => {
+  await page.goto("/");
+  const search = page.getByRole("combobox", { name: "Search courses or instructors" });
+  await search.fill("CSCE1100");
+  await expect(page.getByRole("option", { name: /CSCE 1100/ })).toBeVisible();
+  await search.press("ArrowDown");
+  await search.press("Enter");
+  await expect(page.getByRole("heading", { name: courseHeading })).toBeVisible();
+  await search.fill("Fixture, Ada");
+  await page.getByRole("option", { name: "Fixture, Ada" }).click();
+  await expect(page.getByRole("heading", { name: "Ada Fixture" })).toBeVisible();
+});
+
+test("@grades filters semesters and follows instructor and course links", async ({ page }) => {
+  await page.goto(coursePath);
+  await expect(page.getByText("Section 002", { exact: true })).toBeVisible();
+  await page.locator("#course-summary-semesters").getByRole("checkbox", { name: "Fall 2025" }).uncheck();
+  await expect(page.getByText("Section 002", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Section 001", { exact: true })).toBeVisible();
+  await expect(page.locator("#course-distribution-semester").getByRole("checkbox", { name: "Fall 2025" })).toBeChecked();
+  await page.getByRole("link", { name: "Fixture, Ada" }).click();
+  await expect(page.getByRole("heading", { name: "Ada Fixture" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "CSCE 1100" })).toBeVisible();
+  await page.getByRole("link", { name: "MATH 1200" }).click();
+  await expect(page.getByRole("heading", { name: "MATH 1200 — Verification Algebra" })).toBeVisible();
+});
+
+test("@saved persists a bookmark, exports its PDF and removes the course", async ({ page }, info) => {
+  await page.goto(coursePath);
+  await page.getByRole("button", { name: "Save bookmark" }).click();
+  await page.getByRole("link", { name: "Saved courses with 1 items" }).click();
+  await expect(page).toHaveURL(/\/cart$/);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "CSCE 1100" })).toBeVisible();
+  const waiting = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download PDF" }).click();
+  const download = await waiting;
+  expect(download.suggestedFilename()).toBe("unt-grades-saved-courses.pdf");
+  const pdf = info.outputPath(download.suggestedFilename());
+  await download.saveAs(pdf);
+  const bytes = await readFile(pdf, "latin1");
+  expect(bytes).toMatch(/^%PDF-/);
+  expect(bytes).toContain("CSCE 1100");
+  await page.getByRole("button", { name: "Remove saved course" }).click();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "No saved courses yet" })).toBeVisible();
+});
+
+test("@compare compares a preselected course with an instructor", async ({ page }) => {
+  await page.goto(coursePath);
+  await page.getByRole("link", { name: "Compare", exact: true }).click();
+  await expect(page.getByRole("heading", { name: courseHeading })).toBeVisible();
+  await page.getByRole("textbox", { name: "Right side search" }).fill("Fixture, Ada");
+  await page.getByRole("button", { name: /Fixture, Ada/ }).click();
+  await expect(page.getByRole("heading", { name: "Ada Fixture" })).toBeVisible();
+  await expect(page.getByText(/2 sections · 8 students · GPA 3\.13/)).toBeVisible();
+  await expect(page.getByText(/2 sections · 6 students · GPA 3\.17/)).toBeVisible();
+
+  await page.goto("/instructor/Fixture%2CAda");
+  await page.getByRole("link", { name: "Compare", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Ada Fixture" })).toBeVisible();
+  await page.getByRole("textbox", { name: "Right side search" }).fill("MATH1200");
+  await page.getByRole("button", { name: /MATH 1200/ }).click();
+  await expect(page.getByText(/2 students · GPA 2\.00/)).toBeVisible();
+
+  await page.goto("/compare");
+  await expect(page.getByRole("textbox", { name: "Left side search" })).toBeEmpty();
+  await page.getByRole("textbox", { name: "Left side search" }).fill("CSCE1100");
+  await page.getByRole("button", { name: /CSCE 1100/ }).click();
+  await expect(page.getByRole("heading", { name: courseHeading })).toBeVisible();
+});
+
+test("@mcp lists tools and reads course and instructor grades over HTTP", async ({ request }, info) => {
+  const headers = { Accept: "application/json, text/event-stream", "MCP-Protocol-Version": "2025-11-25" };
+  let id = 0;
+  async function rpc(method, params) {
+    const response = await request.post("/api/mcp", {
+      headers,
+      data: { jsonrpc: "2.0", id: ++id, method, params },
+    });
+    const body = await response.text();
+    await writeFile(info.outputPath(`${id}-${params.name || method.replace("/", "-")}.txt`), body);
+    expect(response.status()).toBe(200);
+    const event = body.split("\n").find(line => line.startsWith("data: "));
+    const reply = JSON.parse(event ? event.slice(6) : body);
+    expect(reply.id).toBe(id);
+    expect(reply.error).toBeUndefined();
+    expect(reply.result.isError).not.toBe(true);
+    return reply.result;
+  }
+  const init = await rpc("initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "verify-unt-grades", version: "1" } });
+  expect(init.serverInfo.name).toBe("unt-grades");
+  const initialized = await request.post("/api/mcp", { headers, data: { jsonrpc: "2.0", method: "notifications/initialized" } });
+  expect(initialized.status()).toBe(202);
+  const tools = await rpc("tools/list", {});
+  expect(tools.tools.map(tool => tool.name)).toEqual(expect.arrayContaining(["search_grades", "get_course_grades", "get_instructor_courses"]));
+  const search = await rpc("tools/call", { name: "search_grades", arguments: { query: "CSCE1100" } });
+  expect(search.structuredContent.courses[0].path).toBe(coursePath);
+  const grades = await rpc("tools/call", { name: "get_course_grades", arguments: { prefix: "CSCE", number: "1100", limit: 1 } });
+  expect(grades.structuredContent).toMatchObject({ totalGrades: 8, totalSections: 2, nextOffset: 1, gpa: 3.13, aggregateGrades: { A: 3, B: 3, C: 2 } });
+  expect(grades.structuredContent.sections).toHaveLength(1);
+  const instructor = await rpc("tools/call", { name: "get_instructor_courses", arguments: { firstName: "Ada", lastName: "Fixture" } });
+  expect(instructor.structuredContent.courses.map(course => course.path).sort()).toEqual([coursePath, "/course/MATH/1200"]);
+});

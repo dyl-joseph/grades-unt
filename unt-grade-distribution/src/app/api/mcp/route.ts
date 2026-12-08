@@ -66,8 +66,6 @@ export async function POST(request: Request) {
   let message: unknown;
   try {
     message = await readBoundedJson(request, 32 * 1024);
-    // Legacy SDK batching permits up to 100 tool calls for one HTTP quota slot.
-    // Modern Streamable HTTP clients send one JSON-RPC message per request.
     if (Array.isArray(message)) throw new RequestBodyError("MCP batch requests are not supported. Send one message per request.", 400);
   } catch (error) {
     return requestBodyErrorResponse(error);

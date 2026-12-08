@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { validateExtensionOrigin } from "@/lib/cors";
+import { isSiteOrigin } from "@/lib/cors";
 import { buildSearchLogRow, type SearchLogPayload, type SearchLogRow } from "@/lib/search-log";
 
 import { readBoundedJson, requestBodyErrorResponse } from "@/lib/request-body";
@@ -38,14 +38,15 @@ async function insertSearchEvent(row: SearchLogRow, config: NonNullable<ReturnTy
 
     return { ok: true as const };
   } catch {
-    // Network failures and timeouts must not surface as unhandled route errors.
     return { ok: false as const, status: 504 };
   }
 }
 
 export async function POST(request: NextRequest) {
-  const originReject = validateExtensionOrigin(request);
-  if (originReject) return originReject;
+  const origin = request.headers.get("origin");
+  if (origin !== null && !isSiteOrigin(origin, request.nextUrl.origin)) {
+    return NextResponse.json({ error: "Origin mismatch" }, { status: 403 });
+  }
 
   let payload: SearchLogPayload;
 
@@ -64,7 +65,6 @@ export async function POST(request: NextRequest) {
   }
 
   const config = getSupabaseConfig();
-  // Logging is optional (local dev, previews): accept and drop instead of erroring on every search.
   if (!config) return new NextResponse(null, { status: 204 });
 
   const result = await insertSearchEvent(row, config);

@@ -13,7 +13,6 @@ export type EncryptedSection = {
   year: string | null;
   term: string | null;
   grades: GradeCounts;
-  /** Present only for sections with a published SPOT evaluation. */
   spot?: SpotSummary;
 };
 
@@ -73,7 +72,7 @@ type IndexedManifestEntry = {
 
 type ManifestRequest = () => Promise<Response>;
 
-export function getClientDataKey() {
+function getClientDataKey() {
   const configured = process.env.NEXT_PUBLIC_DATA_KEY?.trim();
   if (configured) return configured;
 
@@ -176,11 +175,7 @@ export function createManifestLoader(request: ManifestRequest = () => fetch("/en
   };
 }
 
-const loadManifest = createManifestLoader();
-
-export function fetchManifest(): Promise<ManifestEntry[]> {
-  return loadManifest();
-}
+export const fetchManifest = createManifestLoader();
 
 async function deriveKeyFromPassphrase(passphrase: string, salt: ArrayBuffer, iterations: number) {
   const enc = new TextEncoder();
@@ -196,13 +191,10 @@ async function deriveKeyFromPassphrase(passphrase: string, salt: ArrayBuffer, it
 }
 
 export async function decryptBlob(blobId: string, passphrase?: string) {
-  // Fetch blob and meta (meta contains iv and salt)
   const [blobRes, metaRes] = await Promise.all([
     fetch(`/encrypted/blobs/${blobId}`),
     fetch(`/encrypted/blobs/${blobId.replace(/\.bin$/, '.meta.json')}`),
   ]);
-  // Check both responses before generic failures so a missing blob cannot hide
-  // throttled metadata (or vice versa). Retrying is left to the caller/user.
   const transientError = transientResponseError(blobRes) ?? transientResponseError(metaRes);
   if (transientError) throw transientError;
   if (!blobRes.ok || !metaRes.ok) throw new Error('Failed to fetch blob or metadata');
@@ -217,7 +209,6 @@ export async function decryptBlob(blobId: string, passphrase?: string) {
 
   const cipherBuffer = await blobRes.arrayBuffer();
 
-  // In Node we stored ciphertext||tag in the blob file; WebCrypto accepts that format.
   const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(iv) }, key, cipherBuffer);
   const text = new TextDecoder().decode(plainBuf);
   return JSON.parse(text);
@@ -247,7 +238,6 @@ export function findInstructorEntries(manifest: ManifestEntry[], firstName: stri
     .map(({ entry }) => entry);
 }
 
-/** Every distinct instructor in the manifest, using the first spelling seen for each. */
 export function listInstructors(manifest: ManifestEntry[]) {
   const instructors = new Map<string, { firstName: string; lastName: string }>();
   for (const { instructors: entryInstructors } of indexedManifest(manifest)) {
@@ -334,8 +324,10 @@ export function searchManifestEntries(manifest: ManifestEntry[], q: string) {
   return { courses, instructors };
 }
 
-export async function searchManifest(q: string) {
-  if (normalizeText(q).length < 2) return { courses: [], instructors: [] as Array<{ id: string; firstName: string; lastName: string }> };
+export type SearchResult = ReturnType<typeof searchManifestEntries>;
+
+export async function searchManifest(q: string): Promise<SearchResult> {
+  if (normalizeText(q).length < 2) return { courses: [], instructors: [] };
   return searchManifestEntries(await fetchManifest(), q);
 }
 
@@ -375,8 +367,6 @@ export async function loadInstructorSections(firstName: string, lastName: string
       try {
         return (await decryptBlob(entry.id, passphrase)) as EncryptedCourse;
       } catch (error) {
-        // Returning only the successful courses would misrepresent the
-        // instructor's grades when a request is throttled or unavailable.
         if (error instanceof RetryableDataError) throw error;
         if (isCourseDataKeyError(error)) throw new Error(COURSE_DATA_KEY_ERROR);
         return null;

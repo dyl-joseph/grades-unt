@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* eslint-disable @typescript-eslint/no-require-imports */
 const fs = require('fs');
 const path = require('path');
 const { parse } = require('csv-parse/sync');
@@ -322,7 +321,6 @@ if (require.main === module) {
 
 module.exports = {
   normalizeSectionNumber,
-  parseTerm,
   pivotRows,
   toCsv,
 };

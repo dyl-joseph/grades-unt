@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-require-imports */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
@@ -22,7 +21,6 @@ function reportRow(overrides = {}) {
   };
 }
 
-/** Build an uncompressed zip so the .xlsx reader can be tested without a binary fixture. */
 function storedZip(files) {
   const locals = [];
   const directory = [];

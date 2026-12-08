@@ -6,7 +6,7 @@ import { aggregateGrades, calculateGPA, toChartData, toGradeData } from "@/lib/g
 import GpaBadge from "@/components/GpaBadge";
 import SectionCard from "@/components/SectionCard";
 import GradeChart from "@/components/GradeChart";
-import CourseSaveButton from "@/components/CourseSaveButton";
+import SaveForLaterButton from "@/components/SaveForLaterButton";
 import ShareButton from "@/components/ShareButton";
 import { SemesterCheckboxGroup, type SemesterSelection } from "@/components/SemesterControls";
 import { loadCourseByCode, type EncryptedCourse } from "@/lib/encryptedData";
@@ -21,7 +21,6 @@ function toSectionModel(course: EncryptedCourse) {
     year: s.year,
     term: s.term,
     instructor: s.instructor,
-    course: { prefix: course.prefix, number: course.number, title: course.title },
     spot: s.spot ?? null,
     ...toGradeData(s.grades),
   }));
@@ -153,30 +152,20 @@ export default function CourseClient() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
-      {/* Below sm the actions move under the summary so they never sit alone between the title and its stats. */}
       <div className="mb-8 grid grid-cols-1 items-start sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-4">
         <h1 className="min-w-0 break-words text-2xl font-bold text-ui-text sm:text-3xl">
           {course.prefix} {course.number} <span className="text-ui-muted">—</span> {course.title}
         </h1>
         <div className="order-last mt-4 flex flex-wrap items-start gap-2 sm:order-none sm:mt-0 sm:justify-end">
           <ShareButton url={`/course/${course.prefix}/${course.number}`} />
-          <CourseSaveButton
+          <SaveForLaterButton
             item={{
               courseId: stableCourseId(course.prefix, course.number),
               prefix: course.prefix,
               number: course.number,
               title: course.title,
               gpa: overallGPA,
-              gradeA: aggregate.gradeA,
-              gradeB: aggregate.gradeB,
-              gradeC: aggregate.gradeC,
-              gradeD: aggregate.gradeD,
-              gradeF: aggregate.gradeF,
-              gradeP: aggregate.gradeP,
-              gradeNP: aggregate.gradeNP,
-              gradeW: aggregate.gradeW,
-              gradeI: aggregate.gradeI,
-              totalEnroll: aggregate.totalEnroll,
+              ...aggregate,
               sectionCount: sections.length,
             }}
           />

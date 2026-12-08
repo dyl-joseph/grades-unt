@@ -3,18 +3,16 @@ import { isIP } from "node:net";
 import { NO_STORE_HEADERS } from "./no-store";
 
 type Environment = Record<string, string | undefined>;
-export type LimitGroup = "manifest" | "data" | "api" | "mcp" | "log";
+type LimitGroup = "manifest" | "data" | "mcp" | "log";
 export type Bucket = { key: string; limit: number; windowMs: number };
-export type LimitResult = { allowed: boolean; remaining: number; retryAfter: number };
+type LimitResult = { allowed: boolean; remaining: number; retryAfter: number };
 export interface LimitStore { consume(buckets: Bucket[]): Promise<LimitResult> }
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DEFAULTS: Record<LimitGroup, [number, number]> = {
   manifest: [120, 1_200],
-  // Instructor pages currently fetch up to 87 courses, two files per course.
   data: [600, 6_000],
-  api: [120, 1_200],
   mcp: [60, 600],
   log: [60, 600],
 };
@@ -25,9 +23,8 @@ export function limitGroup(pathname: string): LimitGroup | null {
   try { pathname = decodeURIComponent(pathname); } catch { return null; }
   if (pathname === "/encrypted/manifest.json") return "manifest";
   if (pathname === "/encrypted" || pathname.startsWith("/encrypted/")) return "data";
-  if (pathname === "/api/mcp" || pathname.startsWith("/api/mcp/")) return "mcp";
-  if (pathname === "/api/search-log" || pathname.startsWith("/api/search-log/")) return "log";
-  if (pathname === "/api" || pathname.startsWith("/api/")) return "api";
+  if (pathname === "/api/mcp" || pathname === "/api/mcp/") return "mcp";
+  if (pathname === "/api/search-log" || pathname === "/api/search-log/") return "log";
   return null;
 }
 
@@ -38,8 +35,6 @@ function positiveInteger(value: string | undefined, fallback: number) {
   return number;
 }
 
-// Collapse equivalent spellings and group IPv6 addresses by /64. Do not trust
-// client-controlled X-Forwarded-For, X-Real-IP, Origin, or install IDs as identity.
 export function normalizeClientIp(value: string | null): string | null {
   if (!value || value.includes("%") || !isIP(value)) return null;
   if (isIP(value) === 4) return value;
@@ -49,7 +44,6 @@ export function normalizeClientIp(value: string | null): string | null {
   const end = right ? right.split(":") : [];
   const parts = [...start, ...Array(8 - start.length - end.length).fill("0"), ...end]
     .map((part) => parseInt(part, 16));
-  // IPv4-mapped IPv6 must share its IPv4 budget.
   if (parts.slice(0, 5).every((part) => part === 0) && parts[5] === 0xffff) {
     return `${parts[6] >> 8}.${parts[6] & 255}.${parts[7] >> 8}.${parts[7] & 255}`;
   }
@@ -62,8 +56,6 @@ export function clientIdentity(headers: Headers, env: Environment): string {
     if (!ip) throw new Error("Trusted client IP is unavailable");
     return ip;
   }
-  // Self-hosted deployments must explicitly name a header that their trusted
-  // reverse proxy OVERWRITES and prevent direct access to the origin server.
   const trustedHeader = env.RATE_LIMIT_TRUSTED_IP_HEADER?.trim().toLowerCase();
   if (trustedHeader) {
     const ip = normalizeClientIp(headers.get(trustedHeader));
@@ -85,24 +77,12 @@ export function requestBuckets(headers: Headers, group: LimitGroup, env: Environ
   const prefix = `${namespace}:{${ip}}:${group}`;
   const [minute, hour] = DEFAULTS[group];
   const name = group.toUpperCase();
-  const buckets: Bucket[] = [
+  return [
     { key: `${prefix}:minute`, limit: positiveInteger(env[`RATE_LIMIT_${name}_PER_MINUTE`], minute), windowMs: MINUTE },
     { key: `${prefix}:hour`, limit: positiveInteger(env[`RATE_LIMIT_${name}_PER_HOUR`], hour), windowMs: HOUR },
   ];
-  const install = headers.get("x-install-id");
-  if (install) {
-    // Supplemental only: omitting, rotating, or forging it never resets IP limits.
-    buckets.push({
-      key: `${prefix}:install:${digest(install)}:minute`,
-      limit: positiveInteger(env.RATE_LIMIT_INSTALL_PER_MINUTE, group === "data" ? 400 : 100),
-      windowMs: MINUTE,
-    });
-  }
-  return buckets;
 }
 
-// Atomic check-then-charge: rejected attempts do not consume other buckets.
-// Redis TTL owns expiry, so serverless instance clocks cannot reset budgets.
 export const CONSUME_SCRIPT = `
 local remaining = 2147483647
 local retry = 0
@@ -154,7 +134,6 @@ export class RedisLimitStore implements LimitStore {
   }
 }
 
-// Development/test only. Bounded memory and no eviction of live budgets.
 export class MemoryLimitStore implements LimitStore {
   private entries = new Map<string, { count: number; resetAt: number }>();
   constructor(private now = Date.now, private capacity = 10_000) {}
@@ -193,12 +172,10 @@ function configuredStore(env: Environment): LimitStore {
   return localStore;
 }
 
-// A Vercel build must fail before promotion if protection cannot be configured.
-// This performs no network calls and does not provision or verify a live store.
 export function assertVercelRateLimitConfiguration(env: Environment = process.env) {
   if (env.VERCEL !== "1") return;
   configuredStore(env);
-  const headers = new Headers({ "x-vercel-forwarded-for": "192.0.2.1", "x-install-id": "configuration-check" });
+  const headers = new Headers({ "x-vercel-forwarded-for": "192.0.2.1" });
   for (const group of Object.keys(DEFAULTS) as LimitGroup[]) requestBuckets(headers, group, env);
 }
 
@@ -208,23 +185,21 @@ export async function checkRequestLimit(
   request: Request,
   env: Environment = process.env,
   store?: LimitStore,
-): Promise<{ headers: Headers; rejection?: Response }> {
+): Promise<{ group: LimitGroup | null; headers: Headers; rejection?: Response }> {
   const group = limitGroup(new URL(request.url).pathname);
   const headers = new Headers();
-  if (!group || request.method === "OPTIONS") return { headers };
+  if (!group || request.method === "OPTIONS") return { group, headers };
   try {
     const buckets = requestBuckets(request.headers, group, env);
     const result = await (store ?? configuredStore(env)).consume(buckets);
     headers.set("X-RateLimit-Remaining", String(result.remaining));
-    if (result.allowed) return { headers };
+    if (result.allowed) return { group, headers };
     for (const [name, value] of Object.entries(NO_STORE_HEADERS)) headers.set(name, value);
     headers.set("Retry-After", String(result.retryAfter));
-    return { headers, rejection: Response.json({ error: "Rate limit exceeded. Please retry later." }, { status: 429, headers }) };
+    return { group, headers, rejection: Response.json({ error: "Rate limit exceeded. Please retry later." }, { status: 429, headers }) };
   } catch {
-    // Fail closed instead of silently downgrading to per-instance limits. Do not
-    // include configuration, network errors, tokens, or client addresses in output.
     for (const [name, value] of Object.entries(NO_STORE_HEADERS)) headers.set(name, value);
     headers.set("Retry-After", "30");
-    return { headers, rejection: Response.json({ error: "Request protection is temporarily unavailable. Please retry later." }, { status: 503, headers }) };
+    return { group, headers, rejection: Response.json({ error: "Request protection is temporarily unavailable. Please retry later." }, { status: 503, headers }) };
   }
 }

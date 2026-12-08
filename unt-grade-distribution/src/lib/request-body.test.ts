@@ -28,14 +28,25 @@ test("bounded JSON rejects malformed or empty requests", async () => {
 });
 
 test("bounded JSON cancels a stalled stream at the deadline", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const deadline = new AbortController();
+  t.mock.method(AbortSignal, "timeout", (ms: number) => {
+    assert.equal(ms, 5_000);
+    return deadline.signal;
+  });
   let cancelled = false;
-  const body = new ReadableStream<Uint8Array>({ cancel() { cancelled = true; } });
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) { controller.enqueue(new TextEncoder().encode("{}")); },
+    cancel() {
+      cancelled = true;
+      return new Promise<void>(() => {});
+    },
+  });
   const streamed = new Request("https://example.test/api/mcp", Object.assign(
     { method: "POST", body }, { duplex: "half" },
   ));
   const pending = readBoundedJson(streamed, 100);
-  t.mock.timers.tick(5_000);
+  await Promise.resolve();
+  deadline.abort();
   await assert.rejects(pending, (error: unknown) => error instanceof RequestBodyError && error.status === 408);
   assert.equal(cancelled, true);
 });

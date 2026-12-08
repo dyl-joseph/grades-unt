@@ -4,14 +4,13 @@ import React, { useCallback, useEffect, useState } from "react";
 import { aggregateGrades, calculateGPA, toChartData, toGradeData, type ChartDataPoint } from "@/lib/grades";
 import GradeChart from "@/components/GradeChart";
 import { useDebounce } from "@/hooks/useDebounce";
-import type { SearchResult } from "@/lib/types";
 import {
   fetchManifest,
   fromInstructorSlug,
   loadCourseByCode,
   loadInstructorSections,
   searchManifest,
-  type EncryptedCourse,
+  type SearchResult,
 } from "@/lib/encryptedData";
 
 type CompareType = "course" | "instructor";
@@ -49,16 +48,6 @@ function initialCompareType(value?: string): CompareType {
 
 function oppositeType(value: CompareType): CompareType {
   return value === "course" ? "instructor" : "course";
-}
-
-function toSectionModels(course: EncryptedCourse) {
-  return course.sections.map((section, index) => ({
-    id: `${course.prefix}-${course.number}-${section.sectionNumber}-${index}`,
-    sectionNumber: section.sectionNumber,
-    instructor: section.instructor,
-    course: { prefix: course.prefix, number: course.number, title: course.title },
-    ...toGradeData(section.grades),
-  }));
 }
 
 function selectionLabel(type: CompareType, selection: Selection, dataLabel?: string) {
@@ -104,13 +93,12 @@ async function loadSelectionData(type: CompareType, selection: Selection): Promi
     const course = await loadCourseByCode(prefix, number);
     if (!course) return null;
 
-    const sections = toSectionModels(course);
-    const aggregate = aggregateGrades(sections);
+    const aggregate = aggregateGrades(course.sections.map((section) => toGradeData(section.grades)));
     return {
       label: `${course.prefix} ${course.number} — ${course.title}`,
       chartData: toChartData(aggregate),
       summary: {
-        sections: sections.length,
+        sections: course.sections.length,
         students: aggregate.totalEnroll,
         gpa: calculateGPA(aggregate),
       },
@@ -134,20 +122,12 @@ async function loadSelectionData(type: CompareType, selection: Selection): Promi
   const rows = await loadInstructorSections(firstName, lastName);
   if (!rows.length) return null;
 
-  const sections = rows.map((row, index) => ({
-    id: `${row.course.prefix}-${row.course.number}-${row.sectionNumber}-${index}`,
-    sectionNumber: row.sectionNumber,
-    instructor: row.instructor,
-    course: row.course,
-    ...toGradeData(row.grades),
-  }));
-
-  const aggregate = aggregateGrades(sections);
+  const aggregate = aggregateGrades(rows.map((row) => toGradeData(row.grades)));
   return {
     label: `${firstName} ${lastName}`,
     chartData: toChartData(aggregate),
     summary: {
-      sections: sections.length,
+      sections: rows.length,
       students: aggregate.totalEnroll,
       gpa: calculateGPA(aggregate),
     },
@@ -364,29 +344,35 @@ function ComparePanel({
   );
 }
 
+const NO_SUGGESTIONS: Suggestion[] = [];
+
 function useCompareSide(initialKind: CompareType, initialSelection: Selection) {
   const [kind, setKind] = useState<CompareType>(initialKind);
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
   const [selected, setSelected] = useState<Selection>(initialSelection);
-  const [results, setResults] = useState<Suggestion[]>([]);
-  const [loadingResults, setLoadingResults] = useState(false);
-  const [loadingData, setLoadingData] = useState(false);
-  const [data, setData] = useState<CompareData | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [dataError, setDataError] = useState<string | null>(null);
+  const [search, setSearch] = useState<{ kind: CompareType; query: string; results: Suggestion[]; error: string | null } | null>(null);
+  const [loaded, setLoaded] = useState<{ kind: CompareType; selected: Selection; data: CompareData | null; error: string | null } | null>(null);
   const debouncedQuery = useDebounce(query, 200);
+
+  const searchQuery = debouncedQuery.trim();
+  const searching = searchQuery.length >= 2;
+  const sameKindSearch = searching && search?.kind === kind ? search : null;
+  const currentSearch = sameKindSearch?.query === searchQuery ? sameKindSearch : null;
+  const results = (currentSearch ?? (sameKindSearch?.error ? null : sameKindSearch))?.results ?? NO_SUGGESTIONS;
+  const loadingResults = searching && !currentSearch;
+  const error = currentSearch?.error ?? null;
+
+  const currentLoad = selected && loaded?.kind === kind && loaded.selected === selected ? loaded : null;
+  const data = currentLoad?.data ?? null;
+  const loadingData = Boolean(selected) && !currentLoad;
+  const dataError = currentLoad?.error ?? null;
 
   const clear = useCallback(() => {
     setQuery("");
     setFocused(false);
     setSelected(null);
-    setResults([]);
-    setLoadingResults(false);
-    setLoadingData(false);
-    setData(null);
-    setError(null);
-    setDataError(null);
+    setLoaded(null);
   }, []);
 
   const onKindChange = useCallback(
@@ -421,70 +407,37 @@ function useCompareSide(initialKind: CompareType, initialSelection: Selection) {
     setSelected(item);
     setQuery("");
     setFocused(false);
-    setResults([]);
-    setError(null);
   }, [debouncedQuery, kind, results]);
 
   useEffect(() => {
-    const trimmed = debouncedQuery.trim();
-    if (trimmed.length < 2) {
-      setResults([]);
-      setLoadingResults(false);
-      setError(null);
-      return;
-    }
-
+    if (!searching) return;
     let active = true;
-    setLoadingResults(true);
-    setError(null);
 
-    searchManifest(trimmed)
+    searchManifest(searchQuery)
       .then((result) => {
-        if (!active) return;
-        setResults(kind === "course" ? result.courses : result.instructors);
+        if (active) setSearch({ kind, query: searchQuery, results: kind === "course" ? result.courses : result.instructors, error: null });
       })
       .catch((cause: unknown) => {
-        if (!active) return;
-        setResults([]);
-        setError(cause instanceof Error ? cause.message : "Failed to search compare options");
-      })
-      .finally(() => {
-        if (active) setLoadingResults(false);
+        if (active) setSearch({ kind, query: searchQuery, results: [], error: cause instanceof Error ? cause.message : "Failed to search compare options" });
       });
 
     return () => {
       active = false;
     };
-  }, [debouncedQuery, kind]);
+  }, [kind, searchQuery, searching]);
 
   useEffect(() => {
+    if (!selected) return;
     let active = true;
 
-    async function run() {
-      if (!selected) {
-        setData(null);
-        setLoadingData(false);
-        setDataError(null);
-        return;
-      }
+    loadSelectionData(kind, selected)
+      .then((nextData) => {
+        if (active) setLoaded({ kind, selected, data: nextData, error: nextData ? null : "That selection could not be loaded." });
+      })
+      .catch((cause: unknown) => {
+        if (active) setLoaded({ kind, selected, data: null, error: cause instanceof Error ? cause.message : "Failed to load comparison data" });
+      });
 
-      setLoadingData(true);
-      setDataError(null);
-      try {
-        const nextData = await loadSelectionData(kind, selected);
-        if (!active) return;
-        setData(nextData);
-        if (!nextData) setDataError("That selection could not be loaded.");
-      } catch (cause: unknown) {
-        if (!active) return;
-        setData(null);
-        setDataError(cause instanceof Error ? cause.message : "Failed to load comparison data");
-      } finally {
-        if (active) setLoadingData(false);
-      }
-    }
-
-    run();
     return () => {
       active = false;
     };
@@ -523,12 +476,6 @@ export default function CompareClient({ initialType, initialA }: CompareClientPr
 
   return (
     <main className="compare-page relative min-h-[calc(100dvh-4rem-1px)] overflow-hidden px-4 py-8 md:px-6 lg:px-8">
-      <div className="compare-decoration pointer-events-none absolute inset-0 opacity-60 dark:opacity-80">
-        <div className="absolute left-[-10%] top-[-8%] h-72 w-72 rounded-full bg-green-400/15 blur-3xl" />
-        <div className="absolute right-[-8%] top-[18%] h-80 w-80 rounded-full bg-jungle-gold/10 blur-3xl" />
-        <div className="absolute bottom-[-12%] left-[20%] h-96 w-96 rounded-full bg-primary/10 blur-3xl" />
-      </div>
-
       <div className="relative mx-auto flex w-full max-w-7xl flex-col gap-8">
         <header className="mx-auto flex max-w-4xl flex-col items-center text-center">
           <h1 className="text-4xl font-black tracking-tight text-ui-text sm:text-5xl lg:text-6xl">
