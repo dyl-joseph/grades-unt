@@ -6,8 +6,8 @@ const chromiumLaunchOptions = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
 
 export default defineConfig({
   testDir: "./e2e",
-  fullyParallel: false,
-  workers: 1,
+  fullyParallel: true,
+  workers: 4,
   timeout: 60_000,
   retries: process.env.CI ? 1 : 0,
   reporter: "list",
