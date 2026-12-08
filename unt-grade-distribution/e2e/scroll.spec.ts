@@ -1,7 +1,34 @@
 import { createCipheriv, pbkdf2Sync } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { PNG } from "pngjs";
-import { test, expect, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { test as base, expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 import type { EncryptedCourse } from "../src/lib/encryptedData";
+
+const test = base.extend({
+  launchOptions: [async ({ browserName, launchOptions }, runWithLaunchOptions) => {
+    if (process.platform !== "darwin" || browserName !== "firefox") {
+      await runWithLaunchOptions(launchOptions);
+      return;
+    }
+
+    const firefoxDataDir = await mkdtemp(join(tmpdir(), "unt-scroll-firefox-"));
+    try {
+      await runWithLaunchOptions({
+        ...launchOptions,
+        env: {
+          ...process.env,
+          ...launchOptions.env,
+          MOZ_APP_DATA: firefoxDataDir,
+          MOZ_LOCAL_APP_DATA: firefoxDataDir,
+        },
+      });
+    } finally {
+      await rm(firefoxDataDir, { recursive: true, force: true });
+    }
+  }, { scope: "worker" }],
+});
 
 const course: EncryptedCourse = {
   prefix: "CSCE", number: "1010", title: "DISCOVERING CS",
