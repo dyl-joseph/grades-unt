@@ -47,6 +47,15 @@ test("instructor search logs contain no identifying query or instructor data", (
 });
 
 
+test("search logging rejects foreign browser origins before reading or writing an event", async (t) => {
+  const fetchMock = t.mock.method(globalThis, "fetch", async () => { throw new Error("Unexpected external write"); });
+  const response = await POST(new NextRequest("https://untgrades.app/api/search-log", {
+    method: "POST", headers: { origin: "https://unrelated.example" }, body: "{}",
+  }));
+  assert.equal(response.status, 403);
+  assert.equal(fetchMock.mock.callCount(), 0);
+});
+
 test("search logging rejects oversized and non-object bodies before external writes", async (t) => {
   const fetchMock = t.mock.method(globalThis, "fetch", async () => { throw new Error("Unexpected external write"); });
   for (const body of ["null", "[]", "42", JSON.stringify({ rawQuery: "x".repeat(4096) })]) {

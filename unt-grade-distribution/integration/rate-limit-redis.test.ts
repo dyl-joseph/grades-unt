@@ -50,7 +50,7 @@ before(async () => {
       const command: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
       assert.ok(Array.isArray(command) && command[0] === "EVAL");
       const keyCount = Number(command[2]);
-      assert.ok(Number.isInteger(keyCount) && keyCount >= 2 && keyCount <= 3);
+      assert.equal(keyCount, 2);
       for (const key of command.slice(3, 3 + keyCount)) {
         assert.ok(typeof key === "string" && key.startsWith(base));
         touchedKeys.add(key);
@@ -83,16 +83,16 @@ function store() {
     (_url, init) => fetch(localEndpoint, init));
 }
 
-function request(install?: string) {
-  return new Request("https://example.test/api/search?q=a", {
-    headers: { "x-vercel-forwarded-for": "192.0.2.123", ...(install ? { "x-install-id": install } : {}) },
+function request() {
+  return new Request("https://example.test/api/mcp", {
+    headers: { "x-vercel-forwarded-for": "192.0.2.123" },
   });
 }
 
 function environment(suffix: string, minute: number, hour: number) {
   return {
     VERCEL: "1", NODE_ENV: "production", RATE_LIMIT_NAMESPACE: `${base}:${suffix}`,
-    RATE_LIMIT_API_PER_MINUTE: String(minute), RATE_LIMIT_API_PER_HOUR: String(hour),
+    RATE_LIMIT_MCP_PER_MINUTE: String(minute), RATE_LIMIT_MCP_PER_HOUR: String(hour),
   };
 }
 
@@ -118,7 +118,7 @@ test("production Lua atomically admits concurrent requests across independent RE
     for (const [name, value] of Object.entries(NO_STORE_HEADERS)) assert.equal(rejection!.headers.get(name), value);
     assert.deepEqual(await rejection!.json(), { error: "Rate limit exceeded. Please retry later." });
   }
-  const keys = requestBuckets(request().headers, "api", env).map(({ key }) => key);
+  const keys = requestBuckets(request().headers, "mcp", env).map(({ key }) => key);
   assert.deepEqual(await redis("MGET", ...keys), ["3", "3"]);
   const minuteTtl = await redis("PTTL", keys[0]) as number;
   const hourTtl = await redis("PTTL", keys[1]) as number;
@@ -135,16 +135,4 @@ test("production Lua atomically admits concurrent requests across independent RE
   await Promise.all(keys.map(expire));
   assert.equal((await checkRequestLimit(request(), env, store())).rejection, undefined);
   assert.deepEqual(await redis("MGET", ...keys), ["1", "1"]);
-});
-
-test("production Lua always applies IP quotas and rejects installations without secondary charging", async () => {
-  const env = { ...environment("install", 3, 100), RATE_LIMIT_INSTALL_PER_MINUTE: "1" };
-  const client = store();
-  assert.equal((await checkRequestLimit(request("first"), env, client)).rejection, undefined);
-  assert.equal((await checkRequestLimit(request("first"), env, client)).rejection?.status, 429);
-  assert.equal((await checkRequestLimit(request(), env, client)).rejection, undefined);
-  assert.equal((await checkRequestLimit(request("second"), env, client)).rejection, undefined);
-  assert.equal((await checkRequestLimit(request("rotated"), env, client)).rejection?.status, 429);
-  const keys = requestBuckets(request("rotated").headers, "api", env).map(({ key }) => key);
-  assert.deepEqual(await redis("MGET", ...keys), ["3", "3", null]);
 });

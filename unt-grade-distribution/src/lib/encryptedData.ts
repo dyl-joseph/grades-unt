@@ -73,7 +73,7 @@ type IndexedManifestEntry = {
 
 type ManifestRequest = () => Promise<Response>;
 
-export function getClientDataKey() {
+function getClientDataKey() {
   const configured = process.env.NEXT_PUBLIC_DATA_KEY?.trim();
   if (configured) return configured;
 
@@ -176,11 +176,7 @@ export function createManifestLoader(request: ManifestRequest = () => fetch("/en
   };
 }
 
-const loadManifest = createManifestLoader();
-
-export function fetchManifest(): Promise<ManifestEntry[]> {
-  return loadManifest();
-}
+export const fetchManifest = createManifestLoader();
 
 async function deriveKeyFromPassphrase(passphrase: string, salt: ArrayBuffer, iterations: number) {
   const enc = new TextEncoder();
@@ -334,8 +330,10 @@ export function searchManifestEntries(manifest: ManifestEntry[], q: string) {
   return { courses, instructors };
 }
 
-export async function searchManifest(q: string) {
-  if (normalizeText(q).length < 2) return { courses: [], instructors: [] as Array<{ id: string; firstName: string; lastName: string }> };
+export type SearchResult = ReturnType<typeof searchManifestEntries>;
+
+export async function searchManifest(q: string): Promise<SearchResult> {
+  if (normalizeText(q).length < 2) return { courses: [], instructors: [] };
   return searchManifestEntries(await fetchManifest(), q);
 }
 

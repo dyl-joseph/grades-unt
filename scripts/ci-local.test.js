@@ -11,8 +11,6 @@ const expectedDryRun = [
   "+ node --test scripts/ci-local.test.js scripts/github-ci.test.js",
   "+ npm --prefix unt-grade-distribution test",
   "+ npm --prefix unt-grade-distribution run build",
-  "+ npm --prefix extension test",
-  "+ npm --prefix extension run build",
 ].join("\n") + "\n";
 
 function runScript(args = [], cwd = repoRoot) {
@@ -42,32 +40,6 @@ test("unknown arguments fail with usage", () => {
 
   assert.equal(result.status, 2);
   assert.match(result.stderr, /Usage: scripts\/ci-local\.sh \[--dry-run\]/);
-});
-
-test("dry run provides default database URLs for build imports", () => {
-  const result = spawnSync(
-    "bash",
-    [
-      "-c",
-      [
-        "unset DATABASE_URL DIRECT_URL",
-        "script_path=$1",
-        "set -- --dry-run",
-        'source "$script_path" >/dev/null',
-        'printf "%s\\n%s\\n" "$DATABASE_URL" "$DIRECT_URL"',
-      ].join("; "),
-      "bash",
-      script,
-    ],
-    { cwd: repoRoot, encoding: "utf8" },
-  );
-
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout, [
-    "postgresql://ci:ci@localhost:5432/ci",
-    "postgresql://ci:ci@localhost:5432/ci",
-    "",
-  ].join("\n"));
 });
 
 test("script is executable for external CI helpers", () => {

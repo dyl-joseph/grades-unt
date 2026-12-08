@@ -3,7 +3,7 @@ import { SITE_URL } from "@/lib/seo";
 
 // Cloudflare's managed robots.txt prepends its AI-crawler rules to this file.
 // Keep /encrypted/ crawlable (pages need it to render) and /cart crawlable (so
-// crawlers can see its noindex). /api/ only serves the extension, MCP, and logging.
+// crawlers can see its noindex).
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: { userAgent: "*", allow: "/", disallow: "/api/" },

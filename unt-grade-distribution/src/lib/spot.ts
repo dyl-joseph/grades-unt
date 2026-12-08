@@ -22,7 +22,7 @@ export type SpotSummary = {
 export const SPOT_RATING_MAX = 5;
 export const SPOT_CEI_MAX = 7;
 
-export type SpotAggregate = {
+type SpotAggregate = {
   rating: number;
   cei: number | null;
   responses: number;

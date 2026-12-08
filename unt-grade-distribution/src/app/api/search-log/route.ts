@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { validateExtensionOrigin } from "@/lib/cors";
+import { isSiteOrigin } from "@/lib/cors";
 import { buildSearchLogRow, type SearchLogPayload, type SearchLogRow } from "@/lib/search-log";
 
 import { readBoundedJson, requestBodyErrorResponse } from "@/lib/request-body";
@@ -44,8 +44,10 @@ async function insertSearchEvent(row: SearchLogRow, config: NonNullable<ReturnTy
 }
 
 export async function POST(request: NextRequest) {
-  const originReject = validateExtensionOrigin(request);
-  if (originReject) return originReject;
+  const origin = request.headers.get("origin");
+  if (origin !== null && !isSiteOrigin(origin, request.nextUrl.origin)) {
+    return NextResponse.json({ error: "Origin mismatch" }, { status: 403 });
+  }
 
   let payload: SearchLogPayload;
 

@@ -8,13 +8,13 @@ You do not always know what you are signing up for until it is too late. `grades
 
 ## What the app uses today
 
-The public website reads from **encrypted static data stored with the deployed site**, not live Postgres queries.
+The website reads **encrypted static data stored with the deployed site**.
 
 - Course and instructor data is generated from CSV exports during the data-prep workflow.
 - The generated files live under `unt-grade-distribution/public/encrypted/`.
 - The browser downloads `manifest.json` and only the encrypted blob needed for the selected course or instructor.
 - Client-side WebCrypto decrypts the blob with `NEXT_PUBLIC_DATA_KEY`.
-- Prisma/Postgres still exists for import, validation, migrations, and backend/API compatibility work, but it is not the primary user-facing read path.
+- The MCP server reads the same manifest and encrypted blobs from disk.
 
 ## MCP access for agents
 
@@ -22,53 +22,11 @@ The Vercel deployment exposes a read-only Streamable HTTP MCP endpoint at [`http
 
 ## Request protection
 
-Website data files, compatibility APIs, MCP requests, and search logging are rate-limited. Production requires a shared Redis REST counter before deployment. See the [deployment and verification guide](unt-grade-distribution/RATE_LIMITS.md). Client-side encryption is not an access-control guarantee.
+Website data files, MCP requests, and search logging are rate-limited. Production requires a shared Redis REST counter before deployment. See the [deployment and verification guide](unt-grade-distribution/RATE_LIMITS.md). Client-side encryption is not an access-control guarantee.
 
-## Technical implementation
+## Explore the code
 
-### Frontend
-
-- React 19.2.3
-- Next.js 16.1.6 App Router
-- TypeScript
-- Tailwind CSS v4
-- Recharts 3.7.0 for grade distribution charts
-- jsPDF + jspdf-autotable for PDF export
-- Vercel Analytics + Vercel Speed Insights for real-user monitoring
-
-### Data delivery
-
-- Static encrypted blobs generated at build/data-prep time from CSV exports
-- Manifest-driven search in the browser
-- Client-side WebCrypto decryption for course and instructor pages
-- CDN-backed reads through Vercel static assets
-- No Prisma/Postgres runtime dependency for normal website browsing
-
-### Backend and database
-
-- Prisma 7.4.2 with PostgreSQL/Postgres remains in the repo for seeding, migrations, validation, and backend API routes.
-- Backend API routes use explicit Prisma `select` clauses and indexes for faster query paths when those routes are used.
-- `DATABASE_URL` should point at the pooled Postgres in production-like serverless environments.
-- `DIRECT_URL` should point at the direct Postgres host for local development and bulk operations.
-
-## Repository layout
-
-```text
-.
-├── README.md
-├── DOCUMENTATION.md
-└── unt-grade-distribution/
-    ├── README.md
-    ├── DOCUMENTATION.md
-    ├── ENCRYPT_README.md
-    ├── PERF_VALIDATION_RUNBOOK.md
-    ├── prisma/
-    ├── public/encrypted/
-    ├── src/
-    └── tools/
-```
-
-The Next.js app lives in `unt-grade-distribution/`. Root-level docs provide repo-wide context; app-level docs provide implementation details.
+The Next.js app lives in `unt-grade-distribution/`. Start with the [architecture guide](DOCUMENTATION.md) for the path a search or grade lookup takes. To view imports between source files, generate the [dependency graph](DOCUMENTATION.md#generate-the-import-graph).
 
 ## Development workflow
 
@@ -85,10 +43,10 @@ Keep the existing branch/PR/review model:
 
 ```bash
 cd unt-grade-distribution
-npm install
+npm ci
 npm test
 npx tsc --noEmit
-DATABASE_URL="postgresql://user:***@host:5432/db" DIRECT_URL="postgresql://user:***@host:5432/db" npm run build
+npm run build
 ```
 
 ## Maintainers

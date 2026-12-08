@@ -4,12 +4,12 @@
 
 The public UNT Grades website uses a static encrypted data workflow. CSV exports are processed offline into many small encrypted course blobs plus a manifest. The deployed app fetches only the manifest and the blobs it needs, then decrypts them in the browser.
 
-This means normal user-facing course and instructor reads come from files stored with the website under `public/encrypted/`, not live Postgres queries.
+The website and its MCP endpoint read the deployed files in `public/encrypted/`.
 
 ## Prepare encrypted data
 
-1. Put source CSV files in `prisma/data/`.
-2. Use the same CSV shape as `prisma/seed.ts`, or convert relational table exports first.
+1. Create `unt-grade-distribution/prisma/data/` and put your source CSV files there.
+2. Use the [combined CSV format](#option-a-direct-combined-csv), or convert an export as described below.
 3. Run the encryptor with a passphrase:
 
 ```bash
@@ -55,14 +55,13 @@ ACCT 2010 - PRINCIPLES OF ACCOUNTING,002,"Doe,Jane",2024,Spring,20,22,15,1,0,0,0
 CS 311 - DATA STRUCTURES,001,"Moore,Ami R",2025,Fall,15,18,10,2,1,0,0,0,0
 ```
 
-### Option B: relational relational exports
+### Option B: relational exports
 
 If you export separate tables from Postgres, place these in `prisma/data/`:
 
 - `courses_rows.csv` — `id,prefix,number,title`
 - `instructors_rows.csv` — `id,first_name,last_name`
-- `sections_rows.csv` — `id,course_id,section_number,instructor_id,year,term`
-- `grades_rows.csv` — `section_id,grade_a,grade_b,grade_c,grade_d,grade_f,grade_p,grade_np,grade_w,grade_i`
+- `sections_rows.csv` — `id,course_id,section_number,instructor_id,year,term,grade_a,grade_b,grade_c,grade_d,grade_f,grade_p,grade_np,grade_w,grade_i`
 
 Then convert them:
 
