@@ -28,8 +28,10 @@ test("GitHub CI builds without Vercel production secrets", () => {
 });
 
 test("GitHub CI uses maintained GitHub Actions", () => {
-  assert.match(workflow, /uses: actions\/checkout@v4/);
-  assert.match(workflow, /uses: actions\/setup-node@v4/);
+  for (const action of ["checkout", "setup-node"]) {
+    const majors = [...workflow.matchAll(new RegExp(`uses: actions/${action}@v(\\d+)`, "g"))].map((match) => Number(match[1]));
+    assert.ok(majors.length > 0 && majors.every((major) => major >= 4), `actions/${action} must be pinned to v4 or newer`);
+  }
   assert.match(workflow, /node-version: 22/);
 });
 
