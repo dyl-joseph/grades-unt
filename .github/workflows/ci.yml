@@ -54,9 +54,28 @@ jobs:
         run: npm --prefix unt-grade-distribution run test:redis
 
   browser-scroll:
-    name: Scroll regression (Chromium, Firefox, WebKit)
+    name: Scroll regression (${{ matrix.project }}, ${{ matrix.shard }})
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: chromium
+            shard: 1/1
+            workers: 2
+          - project: chromium-retina
+            shard: 1/2
+            workers: 1
+          - project: chromium-retina
+            shard: 2/2
+            workers: 1
+          - project: firefox
+            shard: 1/1
+            workers: 2
+          - project: webkit
+            shard: 1/1
+            workers: 2
     container:
       # Match the Playwright version in unt-grade-distribution/package-lock.json.
       image: mcr.microsoft.com/playwright:v1.65.2-noble
@@ -69,9 +88,14 @@ jobs:
           cache: npm
           cache-dependency-path: unt-grade-distribution/package-lock.json
       - run: npm ci --prefix unt-grade-distribution
-      - run: npm --prefix unt-grade-distribution run test:e2e
+      - name: Run scroll regression shard
+        env:
+          SCROLL_PROJECT: ${{ matrix.project }}
+          SCROLL_SHARD: ${{ matrix.shard }}
+          SCROLL_WORKERS: ${{ matrix.workers }}
+        run: npm --prefix unt-grade-distribution run test:e2e -- --project="$SCROLL_PROJECT" --shard="$SCROLL_SHARD" --workers="$SCROLL_WORKERS"
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: scroll-regression-traces
+          name: scroll-regression-traces-${{ matrix.project }}-${{ strategy.job-index }}
           path: unt-grade-distribution/test-results
