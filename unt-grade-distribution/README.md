@@ -11,7 +11,7 @@ The public app uses encrypted static files served from `public/encrypted/`:
 - `blobs/*.meta.json` contains the IV, salt, and PBKDF2 settings for each blob.
 - `src/lib/encryptedData.ts` loads the manifest, fetches the selected blob, derives a key with WebCrypto, decrypts the payload, and returns typed course/section data.
 
-The [architecture guide](../DOCUMENTATION.md) follows a lookup through the app.
+The [architecture guide](../DOCUMENTATION.md) follows a lookup through the app and shows how to generate its import graph.
 
 ## MCP server
 

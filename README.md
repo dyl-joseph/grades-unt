@@ -26,7 +26,7 @@ Website data files, MCP requests, and search logging are rate-limited. Productio
 
 ## Explore the code
 
-The Next.js app lives in `unt-grade-distribution/`. Start with the [architecture guide](DOCUMENTATION.md) for the path a search or grade lookup takes.
+The Next.js app lives in `unt-grade-distribution/`. Start with the [architecture guide](DOCUMENTATION.md) for the path a search or grade lookup takes. To view imports between source files, generate the [dependency graph](DOCUMENTATION.md#generate-the-import-graph).
 
 ## Development workflow
 

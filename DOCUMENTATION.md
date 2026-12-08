@@ -12,3 +12,23 @@ The website and its read-only MCP server share one dataset in `unt-grade-distrib
 | Request limits | `src/proxy.ts` calls `src/lib/rate-limit.ts` before serving protected requests. | Redis tracks request counts for encrypted assets, MCP, and logging. |
 
 All source paths in the table are relative to `unt-grade-distribution/`. For the CSV inputs, blob format, and encryption command, see [data preparation](unt-grade-distribution/ENCRYPT_README.md). For deployment, see the [MCP setup](unt-grade-distribution/README.md#mcp-server) and [request limits](unt-grade-distribution/RATE_LIMITS.md).
+
+## Generate the import graph
+
+From the repository root, run the following commands with Node 22 or 24.
+
+```sh
+cd unt-grade-distribution
+npm ci
+npm run graph
+```
+
+Open `build/dependencies.svg` in a browser. An arrow points from the importing module to its dependency. Click a module to open its source file. The graph includes TypeScript types and dynamic imports under `src/`. Next.js routing, HTTP requests, and filesystem reads appear in the table above.
+
+To follow one part of the site, pass a path pattern. This example writes the MCP handler and its neighbors within two import steps to `build/dependencies-focused.svg`.
+
+```sh
+npm run graph -- 'src/app/api/mcp'
+```
+
+[dependency-cruiser](https://github.com/sverweij/dependency-cruiser) resolves imports using the application's TypeScript configuration. Viz.js renders the result locally.
