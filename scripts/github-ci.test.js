@@ -43,16 +43,16 @@ test("GitHub CI executes production Lua against an isolated Redis service", () =
   assert.doesNotMatch(workflow, /secrets\.(RATE_LIMIT_REDIS|UPSTASH)/);
 });
 
-test("GitHub CI installs the locked Playwright browser before Firefox tests", () => {
-  const firefoxJob = workflow.match(/^  firefox-scroll:\n(?: {4}.*\n|\n)*/m)?.[0];
-  assert.ok(firefoxJob, "The Firefox scroll job is missing");
-
-  const installDependencies = firefoxJob.indexOf("npm ci --prefix unt-grade-distribution");
-  const installBrowser = firefoxJob.indexOf("npm exec --prefix unt-grade-distribution --offline -- playwright install firefox");
-  const testBrowser = firefoxJob.indexOf("npm --prefix unt-grade-distribution run test:e2e -- --project=firefox");
-
-  assert.ok(installDependencies >= 0 && installDependencies < installBrowser && installBrowser < testBrowser);
-  assert.match(firefoxJob, /name: scroll-regression-traces-firefox/);
+test("GitHub CI prepares the pinned Chromium and Firefox browsers with the fixture build", () => {
+  for (const browser of ["chromium", "firefox"]) {
+    const job = workflow.match(new RegExp(`^  ${browser}-scroll:\\n(?: {4}.*\\n|\\n)*`, "m"))?.[0];
+    assert.ok(job, `The ${browser} scroll job is missing`);
+    const installDependencies = job.indexOf("npm ci --prefix unt-grade-distribution");
+    const runTests = job.indexOf("npm --prefix unt-grade-distribution run test:e2e");
+    assert.ok(installDependencies >= 0 && installDependencies < runTests);
+    assert.match(job, new RegExp(`SCROLL_INSTALL_BROWSER: ${browser}\\n`));
+    assert.match(job, /name: scroll-regression-traces-/);
+  }
 });
 
 test("GitHub CI runs WebKit scroll tests in the locked Playwright image", () => {

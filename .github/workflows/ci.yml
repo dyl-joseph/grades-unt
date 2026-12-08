@@ -73,11 +73,10 @@ jobs:
           cache: npm
           cache-dependency-path: unt-grade-distribution/package-lock.json
       - run: npm ci --prefix unt-grade-distribution
-      - name: Install Chromium headless shell
-        run: npm exec --prefix unt-grade-distribution --offline -- playwright install --only-shell chromium
       - name: Run Chromium scroll shard
         env:
           SCROLL_BUILD_SKIP_TYPECHECK: "1"
+          SCROLL_INSTALL_BROWSER: chromium
           SCROLL_PROJECT: ${{ matrix.project }}
           SCROLL_SHARD: ${{ matrix.shard }}
         run: npm --prefix unt-grade-distribution run test:e2e -- --project="$SCROLL_PROJECT" --shard="$SCROLL_SHARD" --workers=2
@@ -99,11 +98,10 @@ jobs:
           cache: npm
           cache-dependency-path: unt-grade-distribution/package-lock.json
       - run: npm ci --prefix unt-grade-distribution
-      - name: Install Firefox
-        run: npm exec --prefix unt-grade-distribution --offline -- playwright install firefox
       - name: Run scroll regression project
         env:
           SCROLL_BUILD_SKIP_TYPECHECK: "1"
+          SCROLL_INSTALL_BROWSER: firefox
         run: npm --prefix unt-grade-distribution run test:e2e -- --project=firefox --workers=2
       - uses: actions/upload-artifact@v7
         if: failure()

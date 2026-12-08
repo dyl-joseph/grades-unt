@@ -3,6 +3,8 @@ import { defineConfig, devices } from "@playwright/test";
 const chromiumLaunchOptions = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
   ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH }
   : {};
+const installBrowser = Boolean(process.env.SCROLL_INSTALL_BROWSER);
+const buildFixture = installBrowser ? "bash ../scripts/prepare-scroll-ci.sh" : "npm run build";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -31,9 +33,10 @@ export default defineConfig({
     { name: "webkit", use: { ...devices["Desktop Safari"] } },
   ],
   webServer: {
-    command: "npm run build && npm run start -- --hostname 127.0.0.1 --port 3100",
+    command: `${buildFixture} && npm run start -- --hostname 127.0.0.1 --port 3100`,
     url: "http://127.0.0.1:3100",
     env: { NEXT_PUBLIC_DATA_KEY: "scroll-regression-fixture" },
+    stdout: installBrowser ? "pipe" : "ignore",
     timeout: 180_000,
   },
 });
