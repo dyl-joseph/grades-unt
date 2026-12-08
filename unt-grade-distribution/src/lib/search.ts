@@ -11,7 +11,7 @@ export function normalizeSearchQuery(query: string) {
 
 export function getSearchPlan(query: string) {
   const cacheKey = normalizeSearchQuery(query);
-  const compactCourseQuery = cacheKey.replace(/\s+(?=\d)/, "");
+  const compactCourseQuery = cacheKey.replace(/ (?=\d)/, "");
   const isCourseQuery = /^[a-z]{1,4}\d/.test(compactCourseQuery);
   const courseTake = isCourseQuery ? 10 : 5;
   const instructorTake = isCourseQuery ? 0 : 10;
