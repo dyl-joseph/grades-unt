@@ -1,2 +1,2 @@
 *.bin binary
-unt-grade-distribution/dependency-graph.txt linguist-generated
+unt-grade-distribution/dependency-graph*.html linguist-generated

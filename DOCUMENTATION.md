@@ -15,7 +15,7 @@ All source paths in the table are relative to `unt-grade-distribution/`. For the
 
 ## Inspect the import graph
 
-Search the [import graph](unt-grade-distribution/dependency-graph.txt) by `src/` path. Each arrow points from an importing module to its dependency. For runtime connections over HTTP or the filesystem, see the table above.
+Open the [full import graph](unt-grade-distribution/dependency-graph.html) or the [MCP import graph](unt-grade-distribution/dependency-graph-mcp.html) in a browser. Hover over a module to highlight its imports and callers. Right-click to keep the highlight. Each arrow points from an importing module to its dependency.
 
 ### Generate interactive HTML
 
@@ -25,12 +25,5 @@ Install [Graphviz](https://graphviz.org/download/) so its `dot` command is on yo
 cd unt-grade-distribution
 npm ci
 npm run graph
-```
-
-Open `dependency-graph.html` in a browser. Hover over a module to highlight its imports and callers. Right-click to keep the highlight.
-
-This command focuses the graph on imports within two steps of the MCP handler.
-
-```sh
-npm run graph -- --focus src/app/api/mcp --focus-depth 2 --output-to dependency-graph-mcp.html
+npm run graph:mcp
 ```

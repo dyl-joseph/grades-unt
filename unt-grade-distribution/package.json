@@ -15,7 +15,7 @@
     "test:redis": "node --import tsx --test integration/rate-limit-redis.test.ts",
     "test:e2e": "playwright test",
     "graph": "depcruise src --output-type dot-webpage --output-to dependency-graph.html",
-    "graph:text": "depcruise src --output-type text --output-to dependency-graph.txt"
+    "graph:mcp": "npm run --silent graph -- --focus src/app/api/mcp --focus-depth 2 --output-to dependency-graph-mcp.html"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.5.0",

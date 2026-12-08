@@ -36,3 +36,5 @@ next-env.d.ts
 /playwright-report/
 
 /dependency-graph*.html
+!/dependency-graph.html
+!/dependency-graph-mcp.html

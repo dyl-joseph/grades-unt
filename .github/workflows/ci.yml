@@ -45,15 +45,6 @@ jobs:
       - name: Install web app dependencies
         run: npm ci --prefix unt-grade-distribution
 
-      - name: Check the dependency graph
-        shell: bash
-        run: |
-          npm --prefix unt-grade-distribution run --silent graph:text -- --output-to - |
-            diff -u unt-grade-distribution/dependency-graph.txt - || {
-              echo 'Run npm --prefix unt-grade-distribution run graph:text and commit the updated dependency graph.'
-              exit 1
-            }
-
       - name: Run local CI gate
         run: scripts/ci-local.sh
 
