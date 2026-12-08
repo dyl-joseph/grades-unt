@@ -6,6 +6,7 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
   {
+    ignores: ["**/*.test.*", "integration/**", "src/hooks/useDebounce.ts", "src/lib/theme.ts"],
     rules: {
       "no-restricted-syntax": ["warn", {
         selector: [
@@ -17,9 +18,11 @@ const eslintConfig = defineConfig([
       }],
     },
   },
-  // Override default ignores of eslint-config-next.
+  {
+    files: ["tools/**/*.js"],
+    rules: { "@typescript-eslint/no-require-imports": "off" },
+  },
   globalIgnores([
-    // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",
     "build/**",

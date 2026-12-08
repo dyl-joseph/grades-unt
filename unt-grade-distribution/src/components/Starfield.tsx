@@ -4,10 +4,8 @@ import { usePathname } from "next/navigation";
 
 export const STARFIELD_WIDTH = 1440;
 export const STARFIELD_HEIGHT = 1000;
-/** How many animated stars the home page shows. */
 export const HOME_STAR_COUNT = 360;
 
-// Fixed positions keep the sky stable across route changes and hydration.
 export const stars = (() => {
   let seed = 8128;
   const random = () => {
@@ -25,17 +23,9 @@ export const stars = (() => {
   });
 })();
 
-/** How many phase offsets each twinkle speed is split into. */
 const TWINKLE_PHASES = 8;
 const TWINKLE_DURATIONS = [3, 3.5, 4, 4.5, 5];
 
-/**
- * Stars that share a twinkle speed and (roughly) a phase share one animated
- * group, so about 40 groups animate instead of hundreds of circles. A group's
- * opacity multiplies each circle's own fixed opacity, which gives every star
- * the same 10%-to-full twinkle it would have on its own. Hundreds of separately
- * animated SVG circles made every theme switch restyle them all on one frame.
- */
 function twinkleGroups(visible: typeof stars) {
   const groups = new Map<string, { duration: number; delay: number; members: typeof stars }>();
   visible.forEach((star, index) => {

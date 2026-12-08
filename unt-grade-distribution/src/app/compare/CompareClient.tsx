@@ -344,29 +344,35 @@ function ComparePanel({
   );
 }
 
+const NO_SUGGESTIONS: Suggestion[] = [];
+
 function useCompareSide(initialKind: CompareType, initialSelection: Selection) {
   const [kind, setKind] = useState<CompareType>(initialKind);
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
   const [selected, setSelected] = useState<Selection>(initialSelection);
-  const [results, setResults] = useState<Suggestion[]>([]);
-  const [loadingResults, setLoadingResults] = useState(false);
-  const [loadingData, setLoadingData] = useState(false);
-  const [data, setData] = useState<CompareData | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [dataError, setDataError] = useState<string | null>(null);
+  const [search, setSearch] = useState<{ kind: CompareType; query: string; results: Suggestion[]; error: string | null } | null>(null);
+  const [loaded, setLoaded] = useState<{ kind: CompareType; selected: Selection; data: CompareData | null; error: string | null } | null>(null);
   const debouncedQuery = useDebounce(query, 200);
+
+  const searchQuery = debouncedQuery.trim();
+  const searching = searchQuery.length >= 2;
+  const sameKindSearch = searching && search?.kind === kind ? search : null;
+  const currentSearch = sameKindSearch?.query === searchQuery ? sameKindSearch : null;
+  const results = (currentSearch ?? (sameKindSearch?.error ? null : sameKindSearch))?.results ?? NO_SUGGESTIONS;
+  const loadingResults = searching && !currentSearch;
+  const error = currentSearch?.error ?? null;
+
+  const currentLoad = selected && loaded?.kind === kind && loaded.selected === selected ? loaded : null;
+  const data = currentLoad?.data ?? null;
+  const loadingData = Boolean(selected) && !currentLoad;
+  const dataError = currentLoad?.error ?? null;
 
   const clear = useCallback(() => {
     setQuery("");
     setFocused(false);
     setSelected(null);
-    setResults([]);
-    setLoadingResults(false);
-    setLoadingData(false);
-    setData(null);
-    setError(null);
-    setDataError(null);
+    setLoaded(null);
   }, []);
 
   const onKindChange = useCallback(
@@ -401,70 +407,37 @@ function useCompareSide(initialKind: CompareType, initialSelection: Selection) {
     setSelected(item);
     setQuery("");
     setFocused(false);
-    setResults([]);
-    setError(null);
   }, [debouncedQuery, kind, results]);
 
   useEffect(() => {
-    const trimmed = debouncedQuery.trim();
-    if (trimmed.length < 2) {
-      setResults([]);
-      setLoadingResults(false);
-      setError(null);
-      return;
-    }
-
+    if (!searching) return;
     let active = true;
-    setLoadingResults(true);
-    setError(null);
 
-    searchManifest(trimmed)
+    searchManifest(searchQuery)
       .then((result) => {
-        if (!active) return;
-        setResults(kind === "course" ? result.courses : result.instructors);
+        if (active) setSearch({ kind, query: searchQuery, results: kind === "course" ? result.courses : result.instructors, error: null });
       })
       .catch((cause: unknown) => {
-        if (!active) return;
-        setResults([]);
-        setError(cause instanceof Error ? cause.message : "Failed to search compare options");
-      })
-      .finally(() => {
-        if (active) setLoadingResults(false);
+        if (active) setSearch({ kind, query: searchQuery, results: [], error: cause instanceof Error ? cause.message : "Failed to search compare options" });
       });
 
     return () => {
       active = false;
     };
-  }, [debouncedQuery, kind]);
+  }, [kind, searchQuery, searching]);
 
   useEffect(() => {
+    if (!selected) return;
     let active = true;
 
-    async function run() {
-      if (!selected) {
-        setData(null);
-        setLoadingData(false);
-        setDataError(null);
-        return;
-      }
+    loadSelectionData(kind, selected)
+      .then((nextData) => {
+        if (active) setLoaded({ kind, selected, data: nextData, error: nextData ? null : "That selection could not be loaded." });
+      })
+      .catch((cause: unknown) => {
+        if (active) setLoaded({ kind, selected, data: null, error: cause instanceof Error ? cause.message : "Failed to load comparison data" });
+      });
 
-      setLoadingData(true);
-      setDataError(null);
-      try {
-        const nextData = await loadSelectionData(kind, selected);
-        if (!active) return;
-        setData(nextData);
-        if (!nextData) setDataError("That selection could not be loaded.");
-      } catch (cause: unknown) {
-        if (!active) return;
-        setData(null);
-        setDataError(cause instanceof Error ? cause.message : "Failed to load comparison data");
-      } finally {
-        if (active) setLoadingData(false);
-      }
-    }
-
-    run();
     return () => {
       active = false;
     };

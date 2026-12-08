@@ -21,9 +21,6 @@ function assertUncacheable(response: Response) {
   for (const [key, value] of Object.entries(NO_STORE_HEADERS)) assert.equal(response.headers.get(key), value);
 }
 
-// A deterministic Redis REST contract double. Every EVAL executes synchronously
-// against one shared server clock/map; separate clients cannot split its budget.
-// This checks the REST protocol and cross-instance behavior, not a live Redis Lua VM.
 function redisBackend() {
   const entries = new Map<string, { count: number; expires: number }>();
   let now = 0;

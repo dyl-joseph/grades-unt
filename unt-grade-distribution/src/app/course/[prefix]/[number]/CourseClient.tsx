@@ -152,7 +152,6 @@ export default function CourseClient() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
-      {/* Below sm the actions move under the summary so they never sit alone between the title and its stats. */}
       <div className="mb-8 grid grid-cols-1 items-start sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-4">
         <h1 className="min-w-0 break-words text-2xl font-bold text-ui-text sm:text-3xl">
           {course.prefix} {course.number} <span className="text-ui-muted">—</span> {course.title}

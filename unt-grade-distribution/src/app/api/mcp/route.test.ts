@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { POST } from "./route";
 
@@ -36,6 +37,25 @@ test("MCP endpoint initializes and exposes read-only grade tools", async () => {
   assert.ok(listed.result.tools.every((tool: { annotations: { readOnlyHint?: boolean } }) =>
     tool.annotations.readOnlyHint === true
   ));
+});
+
+test("public/llms.txt documents the tools, inputs and pagination the endpoint serves", async () => {
+  type ListedTool = { name: string; inputSchema: { properties: Record<string, { default?: number; maximum?: number }>; required?: string[] } };
+  const { result } = await call("tools/list", 3, {});
+  const tools: ListedTool[] = result.tools;
+  const llms = await readFile(new URL("../../../../public/llms.txt", import.meta.url), "utf8");
+  const documented = Array.from(llms.matchAll(/^- `(\w+)`: [^\n]*?Inputs?: ([^\n]*)$/gm), ([, name, inputs]) => {
+    const [required, optional = ""] = inputs.split("; optional ");
+    const names = (text: string) => Array.from(text.matchAll(/`(\w+)`/g), ([, input]) => input).sort();
+    return { name, required: names(required), optional: names(optional) };
+  });
+  assert.deepEqual(documented, tools.map((tool) => {
+    const required = [...(tool.inputSchema.required ?? [])].sort();
+    const optional = Object.keys(tool.inputSchema.properties).filter((input) => !required.includes(input)).sort();
+    return { name: tool.name, required, optional };
+  }));
+  const { offset, limit } = tools.find((tool) => tool.name === "get_course_grades")!.inputSchema.properties;
+  assert.match(llms, new RegExp(`offset \`${offset.default}\` and limit \`${limit.default}\`. The maximum limit is \`${limit.maximum}\``));
 });
 
 test("MCP rejects batch amplification before executing any grade tools", async (t) => {
@@ -94,7 +114,6 @@ test("MCP rebuilds consumed streaming requests from fields and removes stale Con
   const rebuilt: Request[] = [];
   class HostedRequest extends NativeRequest {
     constructor(input: RequestInfo | URL, init?: RequestInit) {
-      // Model hosted Request implementations that cannot copy a consumed body.
       if (input instanceof NativeRequest && input.bodyUsed) throw new TypeError("Cannot copy a consumed request");
       super(input, init);
       if (input === url) rebuilt.push(this);

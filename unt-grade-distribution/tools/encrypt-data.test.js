@@ -7,7 +7,9 @@ const {
   courseWithGradedSections,
   manifestTokensForCourse,
   sectionHasGrades,
+  sectionRowsFromCsv,
 } = require('./encrypt-data');
+const { toEncryptRows } = require('./convert-relational-to-encrypt-csv');
 
 function section(grades = {}) {
   return {
@@ -96,4 +98,35 @@ test('attaches SPOT ratings to the single matching graded section', () => {
   assert.equal(otherSemester.spot, undefined);
   assert.equal(splitA.spot, undefined);
   assert.equal(splitB.spot, undefined);
+});
+
+test('grade CSVs must name every column and give each row a semester', () => {
+  const header = 'COURSE NAME,SECTION NUMBER,TEACHER NAME,YEAR,TERM,A,B,C,D,F,P,NP,W,I';
+  assert.equal(sectionRowsFromCsv('ok.csv', `${header}\nCSCE 1010 - X,001,"Doe,Jane",2025,Fall,1,0,0,0,0,0,0,0,0`).length, 1);
+  assert.throws(
+    () => sectionRowsFromCsv('legacy.csv', 'COURSE NAME,SECTION NUMBER,TEACHER NAME,A,B,C,D,F,P,NP,W,I\nCSCE 1010 - X,001,Doe,1,0,0,0,0,0,0,0,0'),
+    /legacy\.csv is missing columns: YEAR, TERM/,
+  );
+  assert.throws(
+    () => sectionRowsFromCsv('blank.csv', `${header}\nCSCE 1010 - X,001,"Doe,Jane",,Fall,1,0,0,0,0,0,0,0,0`),
+    /blank\.csv row 2: YEAR and TERM are required/,
+  );
+});
+
+test('relational exports convert only when every reference and semester resolves', () => {
+  const courses = [{ id: '1', prefix: 'CSCE', number: '1010', title: 'X' }];
+  const instructors = [{ id: '7', first_name: 'Jane', last_name: 'Doe' }];
+  const grades = { grade_a: '2', grade_b: '', grade_c: '', grade_d: '', grade_f: '', grade_p: '', grade_np: '', grade_w: '', grade_i: '' };
+  const section = { course_id: '1', section_number: '001', instructor_id: '7', year: '2025', term: 'Fall', ...grades };
+
+  assert.deepEqual(toEncryptRows({ courses, instructors, sections: [section, { ...section, instructor_id: '' }] }), [
+    ['CSCE 1010 - X', '001', 'Doe,Jane', '2025', 'Fall', 2, 0, 0, 0, 0, 0, 0, 0, 0],
+    ['CSCE 1010 - X', '001', 'Staff', '2025', 'Fall', 2, 0, 0, 0, 0, 0, 0, 0, 0],
+  ]);
+  assert.throws(() => toEncryptRows({ courses, instructors, sections: [{ ...section, course_id: '9' }] }), /row 2: course_id 9/);
+  assert.throws(() => toEncryptRows({ courses, instructors, sections: [{ ...section, instructor_id: '9' }] }), /row 2: instructor_id 9/);
+  assert.throws(() => toEncryptRows({ courses, instructors, sections: [{ ...section, term: '' }] }), /row 2: year and term are required/);
+  const { year, ...withoutYear } = section;
+  assert.throws(() => toEncryptRows({ courses, instructors, sections: [withoutYear] }), /sections_rows\.csv is missing columns: year/);
+  assert.equal(year, '2025');
 });

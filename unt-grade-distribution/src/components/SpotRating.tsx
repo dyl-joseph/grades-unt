@@ -2,7 +2,6 @@ import { SPOT_CEI_MAX, SPOT_RATING_MAX, spotDescription } from "@/lib/spot";
 
 interface SpotRatingProps {
   spot: { rating: number; cei: number | null; responses: number; sections?: number };
-  /** "summary" is a standalone strip under a page header; "card" is a section card footer. */
   variant?: "summary" | "card";
 }
 
@@ -14,7 +13,6 @@ function Stat({ value, label }: { value: string; label: string }) {
   );
 }
 
-/** SPOT evaluation figures with the response count that backs them. */
 export default function SpotRating({ spot, variant = "card" }: SpotRatingProps) {
   const averaged = spot.sections !== undefined && spot.sections > 1;
   const title = `${averaged ? `Response-weighted average of ${spot.sections} evaluations. ` : ""}${spotDescription(spot)}.`;

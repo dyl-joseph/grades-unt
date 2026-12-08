@@ -6,7 +6,6 @@ import type { ChartDataPoint } from "@/lib/grades";
 const loadGradeChart = () => import("./GradeChart");
 const GradeChart = lazy(loadGradeChart);
 
-/** Starts downloading the chart chunk ahead of the first render. */
 export function preloadGradeChart() {
   void loadGradeChart();
 }
@@ -14,7 +13,6 @@ export function preloadGradeChart() {
 interface LazyChartProps {
   data: ChartDataPoint[];
   height?: number;
-  /** Render immediately instead of waiting to scroll into view (for above-the-fold charts). */
   priority?: boolean;
 }
 
@@ -29,12 +27,6 @@ function ChartFallback({ height }: { height: number }) {
   );
 }
 
-/**
- * Renders a GradeChart only once the component scrolls into view.
- * Uses IntersectionObserver with a 200px rootMargin so charts start
- * loading slightly before they become visible (smoother experience).
- * Pass `priority` for charts in the initial viewport to skip the observer.
- */
 export default function LazyChart({
   data,
   height = 200,

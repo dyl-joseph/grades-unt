@@ -2,23 +2,17 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import type { CartItem } from "@/lib/types";
 
-/**
- * Generate a PDF table from cart items and trigger a browser download.
- */
 export function downloadCartPDF(items: CartItem[]) {
   const doc = new jsPDF({ orientation: "landscape" });
 
-  // Title
   doc.setFontSize(20);
-  doc.setTextColor(27, 94, 32); // #1B5E20 — UNT green / jungle primary
+  doc.setTextColor(27, 94, 32);
   doc.text("UNT Grade Distribution — Saved Courses", 14, 18);
 
-  // Subtitle
   doc.setFontSize(10);
   doc.setTextColor(100, 100, 100);
   doc.text(`Generated ${new Date().toLocaleDateString()}`, 14, 25);
 
-  // Table rows
   const body = items.map((item) => {
     const pct = (n: number) =>
       item.totalEnroll > 0
@@ -59,11 +53,11 @@ export function downloadCartPDF(items: CartItem[]) {
     body,
     styles: { fontSize: 9, cellPadding: 3 },
     headStyles: {
-      fillColor: [27, 94, 32], // jungle primary
+      fillColor: [27, 94, 32],
       textColor: 255,
       fontStyle: "bold",
     },
-    alternateRowStyles: { fillColor: [232, 245, 233] }, // green-50
+    alternateRowStyles: { fillColor: [232, 245, 233] },
     columnStyles: {
       0: { fontStyle: "bold", cellWidth: 28 },
       1: { cellWidth: 55 },

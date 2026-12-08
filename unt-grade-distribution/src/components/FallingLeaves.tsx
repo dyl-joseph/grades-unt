@@ -2,38 +2,34 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
+import { THEME_TRANSITION_MS } from "@/lib/theme";
 import { HOME_STAR_COUNT, STARFIELD_HEIGHT, STARFIELD_WIDTH, stars } from "./Starfield";
 
-/** A star grows into a leaf and starts to fall over this long. */
 const STAR_TO_LEAF_MS = 1400;
-/** A leaf slows to a stop and shrinks into a star over this long. */
 const LEAF_TO_STAR_MS = 1400;
-/** Settled leaf-stars then fade into the real starfield over this long. */
 const STAR_FADE_MS = 1600;
-/** Matches THEME_TRANSITION_MS: a star dot changes color as the page behind it does. */
-const DOT_COLOR_MS = 500;
 
 type Phase = "leaf" | "fromStar" | "toStar";
 
 interface Leaf {
   x: number;
   y: number;
-  size: number;        // px
-  rotation: number;    // radians
-  rotSpeed: number;    // radians per frame
-  rotAccel: number;    // slow rotation drift
-  fallSpeed: number;   // base px per frame
-  swayPhase: number;   // offset for horizontal sway
-  swayAmp: number;     // how far it sways left/right
-  swaySpeed: number;   // how fast it sways
-  driftX: number;      // persistent horizontal wind drift
-  alpha: number;       // opacity
-  color: string;       // leaf fill color
-  shape: number;       // 0 | 1 | 2  — different leaf silhouettes
-  phase: Phase;        // falling leaf, or morphing between star and leaf
-  phaseStart: number;  // timestamp the current phase began
-  starRadius: number;  // px, the dot this particle is as a star
-  starAlpha: number;   // opacity as a star
+  size: number;
+  rotation: number;
+  rotSpeed: number;
+  rotAccel: number;
+  fallSpeed: number;
+  swayPhase: number;
+  swayAmp: number;
+  swaySpeed: number;
+  driftX: number;
+  alpha: number;
+  color: string;
+  shape: number;
+  phase: Phase;
+  phaseStart: number;
+  starRadius: number;
+  starAlpha: number;
 }
 
 const easeInOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
@@ -47,35 +43,28 @@ function dotColor(leafColor: string, towardLeaf: number) {
 }
 
 const LEAF_COLORS = [
-  "rgb(139, 90, 43)",    // warm brown
-  "rgb(180, 130, 70)",   // golden brown
-  "rgb(200, 80, 30)",    // burnt orange
-  "rgb(190, 50, 20)",    // deep red
-  "rgb(170, 55, 25)",    // rust
-  "rgb(210, 150, 40)",   // amber-gold
-  "rgb(165, 42, 42)",    // brick red
-  "rgb(220, 120, 30)",   // tangerine
-  "rgb(150, 100, 45)",   // olive brown
-  "rgb(185, 85, 40)",    // copper
+  "rgb(139, 90, 43)",
+  "rgb(180, 130, 70)",
+  "rgb(200, 80, 30)",
+  "rgb(190, 50, 20)",
+  "rgb(170, 55, 25)",
+  "rgb(210, 150, 40)",
+  "rgb(165, 42, 42)",
+  "rgb(220, 120, 30)",
+  "rgb(150, 100, 45)",
+  "rgb(185, 85, 40)",
 ];
 
-/**
- * Draws a simple leaf shape on the canvas at (0,0) facing right.
- * Three variations for visual variety.
- */
 function drawLeafShape(ctx: CanvasRenderingContext2D, size: number, shape: number) {
   const s = size;
   ctx.beginPath();
   if (shape === 0) {
-    // Oval leaf
     ctx.ellipse(0, 0, s * 0.55, s * 0.25, 0, 0, Math.PI * 2);
   } else if (shape === 1) {
-    // Pointed leaf
     ctx.moveTo(-s * 0.5, 0);
     ctx.quadraticCurveTo(0, -s * 0.35, s * 0.5, 0);
     ctx.quadraticCurveTo(0, s * 0.35, -s * 0.5, 0);
   } else {
-    // Rounded maple-ish
     ctx.moveTo(-s * 0.45, 0);
     ctx.bezierCurveTo(-s * 0.2, -s * 0.4, s * 0.2, -s * 0.3, s * 0.45, 0);
     ctx.bezierCurveTo(s * 0.2, s * 0.3, -s * 0.2, s * 0.4, -s * 0.45, 0);
@@ -83,11 +72,6 @@ function drawLeafShape(ctx: CanvasRenderingContext2D, size: number, shape: numbe
   ctx.closePath();
 }
 
-/**
- * Renders gently falling brown leaves on a <canvas> in light mode. When the
- * theme switches, stars grow into leaves that start to fall, and leaves slow to
- * a stop and shrink into stars, so the two backgrounds hand over to each other.
- */
 export default function FallingLeaves() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pathname = usePathname();
@@ -123,7 +107,6 @@ export default function FallingLeaves() {
       canvas!.height = h;
       canvas!.style.width = `${w}px`;
       canvas!.style.height = `${h}px`;
-      // Dark mode shows only the starfield; leaves are made from it on the next switch.
       if (dark) {
         leaves = leaves.filter((leaf) => leaf.phase === "toStar");
         return;
@@ -132,8 +115,6 @@ export default function FallingLeaves() {
         generateLeaves();
         return;
       }
-      // Keep the leaves where they are instead of scattering a new set; only
-      // follow a width change and top up or trim the count.
       if (w !== oldWidth) {
         for (const leaf of leaves) leaf.x *= w / oldWidth;
       }
@@ -149,9 +130,7 @@ export default function FallingLeaves() {
       return Math.min(Math.floor(area / density), maxLeaves);
     }
 
-    /** On-screen position and size of the starfield's stars (the SVG uses "slice" scaling). */
     function screenStars() {
-      // The starfield fills the current viewport, which can be shorter than the canvas.
       const viewHeight = window.innerHeight;
       const scale = Math.max(w / STARFIELD_WIDTH, viewHeight / STARFIELD_HEIGHT);
       const offsetX = (w - STARFIELD_WIDTH * scale) / 2;
@@ -168,7 +147,6 @@ export default function FallingLeaves() {
     }
 
     function starsToLeaves(now: number) {
-      // Leaf-stars still settling from a quick double switch turn straight back.
       const settling = leaves.filter((leaf) => leaf.phase === "toStar");
       const pool = screenStars();
       const fresh: Leaf[] = [];
@@ -195,7 +173,6 @@ export default function FallingLeaves() {
       }
     }
 
-    /** 0 = fully a star, 1 = fully a leaf. Also how much of its fall speed the particle has. */
     function leafAmount(l: Leaf, now: number) {
       if (l.phase === "fromStar") return easeInOut(clamp01((now - l.phaseStart) / STAR_TO_LEAF_MS));
       if (l.phase === "toStar") return 1 - easeInOut(clamp01((now - l.phaseStart) / LEAF_TO_STAR_MS));
@@ -223,7 +200,7 @@ export default function FallingLeaves() {
     function makeLeaf(startAtTop: boolean): Leaf {
       const sizeScale = isHome ? 1 : 0.82;
       const alphaScale = isHome ? 1 : 0.45;
-      const size = (Math.random() * 8 + 6) * sizeScale; // 6–14 px
+      const size = (Math.random() * 8 + 6) * sizeScale;
       const colorPool = isHome
         ? LEAF_COLORS
         : [
@@ -238,14 +215,14 @@ export default function FallingLeaves() {
         y: startAtTop ? -size - Math.random() * h * 0.3 : Math.random() * h,
         size,
         rotation: Math.random() * Math.PI * 2,
-        rotSpeed: (Math.random() - 0.5) * 0.008,  // slower base rotation
-        rotAccel: (Math.random() - 0.5) * 0.0003, // gentle rotation drift
-        fallSpeed: Math.random() * 0.3 + 0.15,    // slower drift down
+        rotSpeed: (Math.random() - 0.5) * 0.008,
+        rotAccel: (Math.random() - 0.5) * 0.0003,
+        fallSpeed: Math.random() * 0.3 + 0.15,
         swayPhase: Math.random() * Math.PI * 2,
-        swayAmp: Math.random() * 0.4 + 0.15,      // gentler sway
-        swaySpeed: Math.random() * 0.005 + 0.002,  // slower sway cycle
-        driftX: (Math.random() - 0.4) * 0.15,     // slight rightward wind bias
-        alpha: (Math.random() * 0.25 + 0.15) * alphaScale, // 0.15–0.40
+        swayAmp: Math.random() * 0.4 + 0.15,
+        swaySpeed: Math.random() * 0.005 + 0.002,
+        driftX: (Math.random() - 0.4) * 0.15,
+        alpha: (Math.random() * 0.25 + 0.15) * alphaScale,
         color: colorPool[Math.floor(Math.random() * colorPool.length)],
         shape: Math.floor(Math.random() * 3),
         phase: "leaf",
@@ -267,23 +244,20 @@ export default function FallingLeaves() {
         if (l.phase === "fromStar" && time - l.phaseStart >= STAR_TO_LEAF_MS) l.phase = "leaf";
         const amount = leafAmount(l, time);
 
-        // Stars hold still; a leaf's fall, sway and spin ease in or out with the morph.
         const motion = amount * amount;
-        const speedMod = 1 + 0.3 * Math.sin(time * 0.0007 + l.swayPhase); // subtle speed variation
+        const speedMod = 1 + 0.3 * Math.sin(time * 0.0007 + l.swayPhase);
         l.y += l.fallSpeed * speedMod * motion;
         l.x += (Math.sin(time * l.swaySpeed + l.swayPhase) * l.swayAmp + l.driftX) * motion;
         l.rotSpeed += l.rotAccel;
-        l.rotSpeed = Math.max(-0.025, Math.min(0.025, l.rotSpeed)); // clamp
+        l.rotSpeed = Math.max(-0.025, Math.min(0.025, l.rotSpeed));
         l.rotation += l.rotSpeed * motion;
 
-        // recycle when off-screen
         if (l.y > h + l.size * 2) {
           leaves[i] = makeLeaf(true);
           leaves[i].y = -leaves[i].size;
           continue;
         }
 
-        // A settled leaf-star fades out as the real starfield fades in.
         let starAlpha = l.starAlpha;
         if (l.phase === "toStar") {
           const fade = clamp01((time - l.phaseStart - LEAF_TO_STAR_MS) / STAR_FADE_MS);
@@ -291,7 +265,7 @@ export default function FallingLeaves() {
         }
 
         if (amount < 1 && starAlpha > 0) {
-          const colorProgress = clamp01((time - l.phaseStart) / DOT_COLOR_MS);
+          const colorProgress = clamp01((time - l.phaseStart) / THEME_TRANSITION_MS);
           const lightPage = l.phase === "toStar" ? 1 - colorProgress : colorProgress;
           ctx!.globalAlpha = starAlpha * (1 - amount);
           ctx!.beginPath();
@@ -301,19 +275,16 @@ export default function FallingLeaves() {
         }
         if (amount <= 0) continue;
 
-        // draw
         ctx!.save();
         ctx!.translate(l.x, l.y);
         ctx!.rotate(l.rotation);
         ctx!.scale(amount, amount);
         ctx!.globalAlpha = l.alpha * amount;
 
-        // leaf body
         drawLeafShape(ctx!, l.size, l.shape);
         ctx!.fillStyle = l.color;
         ctx!.fill();
 
-        // stem/vein line
         ctx!.beginPath();
         ctx!.moveTo(-l.size * 0.4, 0);
         ctx!.lineTo(l.size * 0.4, 0);
@@ -324,7 +295,6 @@ export default function FallingLeaves() {
         ctx!.restore();
       }
 
-      // In dark mode the canvas only runs until the leaf-stars have faded out.
       if (dark) {
         leaves = leaves.filter(
           (l) => l.phase === "toStar" && time - l.phaseStart < LEAF_TO_STAR_MS + STAR_FADE_MS,

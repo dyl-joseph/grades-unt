@@ -1,21 +1,8 @@
-/**
- * SPOT (Student Perceptions of Teaching) is UNT's end-of-course evaluation.
- * Values come from the section-level report and are attached to graded
- * sections by tools/encrypt-data.js.
- */
 export type SpotSummary = {
-  /** Overall Summative Rating: median of the four summative items, 0 (very poor) to 5 (excellent). */
   rating: number;
-  /** Challenge and Engagement Index, 1 (much lower than other courses) to 7 (much higher). */
   cei: number | null;
-  /** Completed questionnaires behind the rating. */
   responses: number;
-  /** Students invited to respond; cross-listed sections share one evaluation. */
   enrolled: number;
-  /**
-   * Identifies the evaluation within its semester. Cross-listed sections carry
-   * the same key because they share one questionnaire and response count.
-   */
   evaluation?: string;
 };
 
@@ -29,12 +16,7 @@ type SpotAggregate = {
   sections: number;
 };
 
-/**
- * Combine section ratings into one figure, weighting each evaluation by its
- * number of responses. Sections that share an evaluation (cross-listings) are
- * counted once. The source only publishes per-section medians, so this is an
- * average of medians, not a median of the underlying answers.
- */
+// UNT's SPOT report publishes only per-section medians, so this is a response-weighted average of medians.
 export function aggregateSpot(items: Array<{ spot?: SpotSummary | null }>): SpotAggregate | null {
   let responses = 0;
   let ratingTotal = 0;

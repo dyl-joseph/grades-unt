@@ -52,7 +52,6 @@ export function buildSearchLogRow(payload: SearchLogPayload): SearchLogRow | nul
   const isCourseSearch = searchKind === "course";
   const rawQuery = asTrimmedString(payload.rawQuery);
 
-  // Instructor and mixed searches retain no identifying text or selected-instructor fields.
   if (isCourseSearch && !rawQuery) return null;
 
   return {

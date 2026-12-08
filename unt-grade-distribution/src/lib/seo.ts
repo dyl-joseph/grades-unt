@@ -9,8 +9,6 @@ import {
   type ManifestEntry,
 } from "./encryptedData";
 
-// Server-only helpers for page metadata and the sitemap. Canonical URLs always
-// use the www host, whichever host served the request.
 export const SITE_URL = "https://www.untgrades.app";
 export const SITE_NAME = "UNT Grades";
 
@@ -21,7 +19,6 @@ export const HOME_DESCRIPTION =
 type PageMetadataInput = {
   title: string;
   description: string;
-  /** Site-relative path without query string or trailing slash, e.g. "/terms". */
   path: string;
   noindex?: boolean;
 };
@@ -50,8 +47,6 @@ function instructorPath(firstName: string, lastName: string) {
   return `/instructor/${toInstructorSlug(firstName, lastName)}`;
 }
 
-// The same manifest the client fetches from /encrypted/manifest.json. Only the
-// unencrypted preview fields (course code, title, instructor names) are used.
 let manifestPromise: Promise<ManifestEntry[]> | undefined;
 
 export function readManifest() {
@@ -90,7 +85,6 @@ export async function courseMetadata(prefix: string, number: string): Promise<Me
 export async function instructorMetadata(slug: string): Promise<Metadata> {
   const requested = fromInstructorSlug(slug);
   const manifest = await readManifest();
-  // Matching is case-insensitive, so use the manifest's spelling for the canonical URL.
   const instructor =
     listInstructors(manifest).find(
       ({ firstName, lastName }) =>

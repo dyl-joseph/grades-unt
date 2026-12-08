@@ -41,5 +41,6 @@ run() {
 }
 
 run "node --test scripts/ci-local.test.js scripts/github-ci.test.js" node --test "$repo_root/scripts/ci-local.test.js" "$repo_root/scripts/github-ci.test.js"
+run "npm --prefix unt-grade-distribution run lint -- --max-warnings 0" npm --prefix "$repo_root/unt-grade-distribution" run lint -- --max-warnings 0
 run "npm --prefix unt-grade-distribution test" npm --prefix "$repo_root/unt-grade-distribution" test
 run "npm --prefix unt-grade-distribution run build" npm --prefix "$repo_root/unt-grade-distribution" run build

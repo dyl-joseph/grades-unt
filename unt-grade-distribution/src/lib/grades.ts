@@ -1,6 +1,3 @@
-// === Constants ===
-
-/** Display order for all 9 grade categories */
 export const GRADE_ORDER = [
   "A",
   "B",
@@ -15,20 +12,17 @@ export const GRADE_ORDER = [
 
 export type GradeCounts = Record<(typeof GRADE_ORDER)[number], number>;
 
-/** Color map for chart bars */
 export const GRADE_COLORS: Record<string, string> = {
-  A: "#22c55e", // green-500
-  B: "#facc15", // yellow-400
-  C: "#f97316", // orange-500
-  D: "#ef4444", // red-500
-  F: "#991b1b", // red-800
-  P: "#60a5fa", // blue-400
-  NP: "#a78bfa", // violet-400
-  W: "#6b7280", // gray-500
-  I: "#9ca3af", // gray-400
+  A: "#22c55e",
+  B: "#facc15",
+  C: "#f97316",
+  D: "#ef4444",
+  F: "#991b1b",
+  P: "#60a5fa",
+  NP: "#a78bfa",
+  W: "#6b7280",
+  I: "#9ca3af",
 };
-
-// === Types ===
 
 export interface GradeData {
   gradeA: number;
@@ -64,13 +58,6 @@ export interface ChartDataPoint {
   percentage: number;
 }
 
-// === Functions ===
-
-/**
- * Calculate weighted GPA from letter grades only (A=4, B=3, C=2, D=1, F=0).
- * Excludes P, NP, W, I from the calculation.
- * Returns null if no letter grades were awarded (e.g., all P/NP section).
- */
 export function calculateGPA(data: GradeData): number | null {
   const total =
     data.gradeA + data.gradeB + data.gradeC + data.gradeD + data.gradeF;
@@ -86,10 +73,6 @@ export function calculateGPA(data: GradeData): number | null {
   return Math.round((points / total) * 100) / 100;
 }
 
-/**
- * Convert a section's grade data into Recharts-ready chart data.
- * Each entry: { grade: "A", count: 12, percentage: 34.5 }
- */
 export function toChartData(data: GradeData): ChartDataPoint[] {
   const gradeMap: Record<string, number> = {
     A: data.gradeA,
@@ -103,7 +86,7 @@ export function toChartData(data: GradeData): ChartDataPoint[] {
     I: data.gradeI,
   };
 
-  const total = data.totalEnroll || 1; // Avoid division by zero
+  const total = data.totalEnroll || 1;
 
   return GRADE_ORDER.map((grade) => ({
     grade,
@@ -112,10 +95,6 @@ export function toChartData(data: GradeData): ChartDataPoint[] {
   }));
 }
 
-/**
- * Aggregate multiple sections into a single combined distribution.
- * Used for showing an instructor's or course's overall distribution.
- */
 export function aggregateGrades(sections: GradeData[]): GradeData {
   return sections.reduce(
     (acc, s) => ({
@@ -145,13 +124,10 @@ export function aggregateGrades(sections: GradeData[]): GradeData {
   );
 }
 
-/**
- * Get a color class for a GPA value (for the GpaBadge component).
- */
 export function gpaColor(gpa: number | null): string {
-  if (gpa === null) return "bg-gray-400 text-white";
-  if (gpa >= 3.5) return "bg-green-500 text-white";
-  if (gpa >= 2.5) return "bg-yellow-400 text-black";
-  if (gpa >= 2.0) return "bg-orange-500 text-white";
-  return "bg-red-600 text-white";
+  if (gpa === null) return "gpa-none";
+  if (gpa >= 3.5) return "gpa-high";
+  if (gpa >= 2.5) return "gpa-mid";
+  if (gpa >= 2.0) return "gpa-low";
+  return "gpa-failing";
 }

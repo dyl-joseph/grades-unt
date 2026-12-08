@@ -6,48 +6,19 @@ You do not always know what you are signing up for until it is too late. `grades
 
 **Live site:** [untgrades.app](https://untgrades.app)
 
-## What the app uses today
-
-The website reads **encrypted static data stored with the deployed site**.
-
-- Course and instructor data is generated from CSV exports during the data-prep workflow.
-- The generated files live under `unt-grade-distribution/public/encrypted/`.
-- The browser downloads `manifest.json` and only the encrypted blob needed for the selected course or instructor.
-- Client-side WebCrypto decrypts the blob with `NEXT_PUBLIC_DATA_KEY`.
-- The MCP server reads the same manifest and encrypted blobs from disk.
-
-## MCP access for agents
-
-The Vercel deployment exposes a read-only Streamable HTTP MCP endpoint at [`https://untgrades.app/api/mcp`](https://untgrades.app/api/mcp). Configure an MCP client to connect to that URL. See the [application README](unt-grade-distribution/README.md#mcp-server) for tool inputs and setup.
-
-## Request protection
-
-Website data files, MCP requests, and search logging are rate-limited. Production requires a shared Redis REST counter before deployment. See the [deployment and verification guide](unt-grade-distribution/RATE_LIMITS.md). Client-side encryption is not an access-control guarantee.
-
-## Explore the code
-
-The Next.js app lives in `unt-grade-distribution/`. Start with the [architecture guide](DOCUMENTATION.md) for the path a search or grade lookup takes. To view imports between source files, generate the [dependency graph](DOCUMENTATION.md#generate-the-import-graph).
+The Next.js app in `unt-grade-distribution/` reads **encrypted static data deployed with the site**; the browser decrypts each course with `NEXT_PUBLIC_DATA_KEY`. The [architecture guide](DOCUMENTATION.md) follows a lookup through the code. Agents can query the same data through the read-only [MCP endpoint](unt-grade-distribution/public/llms.txt). Requests are rate-limited, and production needs a shared Redis REST counter before deployment ([RATE_LIMITS.md](unt-grade-distribution/RATE_LIMITS.md)). Client-side encryption is not access control.
 
 ## Development workflow
-
-Keep the existing branch/PR/review model:
 
 1. Start from an up-to-date `main`.
 2. Create a separate branch for each change, for example `feat/...`, `fix/...`, `perf/...`, or `docs/...`.
 3. Commit with a conventional message.
 4. Push the branch and open a PR into `main`.
 5. Wait for automated checks and review before merging.
-6. Do not push directly to `main` unless the maintainers intentionally choose to bypass the normal review path.
 
-## Useful commands
+## Checks
 
-```bash
-cd unt-grade-distribution
-npm ci
-npm test
-npx tsc --noEmit
-npm run build
-```
+Run `scripts/ci-local.sh`. CI runs the same script, plus the Redis and browser suites.
 
 ## Maintainers
 
@@ -61,6 +32,5 @@ npm run build
 
 ## Planned features
 
-- **SPOT Evaluations** — integrate Student Perceptions of Teaching data for instructors.
 - **More historical coverage** — expand beyond the currently imported semesters as additional source exports become available.
 - **Smarter client aggregates** — keep compare-page aggregation fast by precomputing or indexing more summary data in the encrypted manifest layer without reintroducing a live database dependency for public reads.

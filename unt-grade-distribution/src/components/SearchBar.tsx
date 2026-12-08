@@ -8,6 +8,16 @@ import { fetchManifest, searchManifest, type SearchResult } from "@/lib/encrypte
 const MIN_QUERY_LENGTH = 2;
 const DEBOUNCE_MS = 250;
 const MAX_CLIENT_CACHE_ENTRIES = 25;
+const clientCache = new Map<string, SearchResult>();
+
+function rememberResult(key: string, value: SearchResult) {
+  clientCache.delete(key);
+  clientCache.set(key, value);
+  if (clientCache.size > MAX_CLIENT_CACHE_ENTRIES) {
+    const oldest = clientCache.keys().next().value;
+    if (oldest !== undefined) clientCache.delete(oldest);
+  }
+}
 
 type SearchSuggestion = SearchResult["courses"][number] | SearchResult["instructors"][number];
 
@@ -37,7 +47,6 @@ export default function SearchBar({ compact = false }: { compact?: boolean }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const requestId = useRef(0);
-  const clientCache = useRef(new Map<string, SearchResult>());
 
   useEffect(() => {
     void fetchManifest().catch(() => undefined);
@@ -54,7 +63,7 @@ export default function SearchBar({ compact = false }: { compact?: boolean }) {
     setError(null);
     setHighlightIdx(-1);
 
-    const cached = clientCache.current.get(normalized);
+    const cached = clientCache.get(normalized);
     setResults(cached ?? null);
     setIsOpen(Boolean(cached));
     setLoading(normalized.length >= MIN_QUERY_LENGTH && !cached);
@@ -62,16 +71,6 @@ export default function SearchBar({ compact = false }: { compact?: boolean }) {
       setQueryRevision((revision) => revision + 1);
     }
   }, [query, normalizeQuery, normalizedDebouncedQuery]);
-
-  const rememberResult = useCallback((key: string, value: SearchResult) => {
-    const cache = clientCache.current;
-    if (cache.has(key)) cache.delete(key);
-    cache.set(key, value);
-    if (cache.size > MAX_CLIENT_CACHE_ENTRIES) {
-      const oldest = cache.keys().next().value;
-      if (oldest !== undefined) cache.delete(oldest);
-    }
-  }, []);
 
   const hasQuery = debouncedQuery.length >= MIN_QUERY_LENGTH;
   const showCoursesFirst = /\d/.test(normalizedDebouncedQuery);
@@ -81,19 +80,8 @@ export default function SearchBar({ compact = false }: { compact?: boolean }) {
     if (normalized.length < MIN_QUERY_LENGTH) return;
     const currentRequestId = requestId.current;
 
-    const cached = clientCache.current.get(normalized);
-    if (cached) {
-      setResults(cached);
-      setIsOpen(true);
-      setHighlightIdx(-1);
-      setLoading(false);
-      setError(null);
-      return;
-    }
-
-    setError(null);
-
-    searchManifest(normalized)
+    const cached = clientCache.get(normalized);
+    (cached ? Promise.resolve(cached) : searchManifest(normalized))
       .then((data) => {
         rememberResult(normalized, data);
         if (requestId.current !== currentRequestId) return;
@@ -101,6 +89,7 @@ export default function SearchBar({ compact = false }: { compact?: boolean }) {
         setIsOpen(true);
         setHighlightIdx(-1);
         setLoading(false);
+        setError(null);
       })
       .catch((cause: unknown) => {
         if (requestId.current !== currentRequestId) return;
@@ -112,7 +101,7 @@ export default function SearchBar({ compact = false }: { compact?: boolean }) {
     return () => {
       if (requestId.current === currentRequestId) requestId.current += 1;
     };
-  }, [debouncedQuery, normalizeQuery, queryRevision, rememberResult]);
+  }, [debouncedQuery, normalizeQuery, queryRevision]);
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -126,17 +115,6 @@ export default function SearchBar({ compact = false }: { compact?: boolean }) {
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
   }, []);
-
-  useEffect(() => {
-    requestId.current += 1;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset stale navbar SearchBar state on route change
-    setNavigatingPath(null);
-    setResults(null);
-    setIsOpen(false);
-    setHighlightIdx(-1);
-    setLoading(false);
-    setError(null);
-  }, [pathname]);
 
   const items: SearchSuggestion[] = !results
     ? []

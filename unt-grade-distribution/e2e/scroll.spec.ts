@@ -37,7 +37,6 @@ async function expectPaintedChart(page: Page, chart: Locator, testInfo: TestInfo
   }, { message: "The current viewport must paint this chart's green A bar", timeout: 10_000 }).toBeGreaterThan(100);
 }
 
-// The Ko-fi link floats in the viewport; never scroll it into view before checking.
 async function expectFloatingSupportLink(page: Page, where: string) {
   const link = page.getByRole("link", { name: "Support us on Ko-fi" });
   await expect(link, `Ko-fi link must be fully in the viewport ${where}`).toBeInViewport({ ratio: 1 });
@@ -87,6 +86,7 @@ for (const colorScheme of ["dark", "light"] as const) {
       await last.scrollIntoViewIfNeeded();
       await page.getByRole("button", { name: /Switch to (light|dark) mode/ }).click();
       await expectPaintedChart(page, last.locator(".recharts-wrapper"), testInfo, "theme-switched-at-bottom");
+      await page.waitForFunction(() => !(CSS.supports("selector(:active-view-transition)") && document.documentElement.matches(":active-view-transition")));
       await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
       await expect.poll(() => page.evaluate(() => Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight - 1)).toBe(true);
       await expectFloatingSupportLink(page, "after scrolling to the bottom");
