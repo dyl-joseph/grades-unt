@@ -1,24 +1,39 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 interface ShareButtonProps {
   url: string;
   compact?: boolean;
 }
 
+async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    document.body.appendChild(textarea);
+    textarea.select();
+    const copied = document.execCommand("copy");
+    textarea.remove();
+    return copied;
+  }
+}
+
 export default function ShareButton({ url, compact = false }: ShareButtonProps) {
   const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
   const copied = status === "copied";
 
+  const resetTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(resetTimer.current), []);
+
   const handleCopy = useCallback(async () => {
-    try {
-      await navigator.clipboard.writeText(`${window.location.origin}${url}`);
-      setStatus("copied");
-    } catch {
-      setStatus("failed");
-    }
-    setTimeout(() => setStatus("idle"), 2000);
+    const link = `${window.location.origin}${url}`;
+    setStatus((await copyText(link)) ? "copied" : "failed");
+    window.clearTimeout(resetTimer.current);
+    resetTimer.current = window.setTimeout(() => setStatus("idle"), 2000);
   }, [url]);
 
   return (

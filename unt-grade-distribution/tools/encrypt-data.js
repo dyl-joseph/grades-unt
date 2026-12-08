@@ -30,8 +30,17 @@ const OUT_DIR = path.join(__dirname, '..', 'public', 'encrypted');
 
 const ITERATIONS = parseInt(process.env.PBKDF2_ITERATIONS || '200000', 10);
 
-const DEFAULT_YEAR = process.env.DEFAULT_DATA_YEAR || '2025';
-const DEFAULT_TERM = process.env.DEFAULT_DATA_TERM || 'Fall';
+const ENCRYPT_CSV_HEADER = ['COURSE NAME', 'SECTION NUMBER', 'TEACHER NAME', 'YEAR', 'TERM', ...GRADE_COLUMNS];
+
+function sectionRowsFromCsv(file, csv) {
+  const rows = parse(csv, { columns: true, skip_empty_lines: true, trim: true });
+  const missing = rows.length > 0 ? ENCRYPT_CSV_HEADER.filter((column) => !(column in rows[0])) : [];
+  if (missing.length) throw new Error(`${file} is missing columns: ${missing.join(', ')}`);
+  rows.forEach((row, index) => {
+    if (!String(row.YEAR).trim() || !String(row.TERM).trim()) throw new Error(`${file} row ${index + 2}: YEAR and TERM are required`);
+  });
+  return rows;
+}
 
 function ensureDir(d) {
   if (!fs.existsSync(d)) fs.mkdirSync(d, { recursive: true });
@@ -174,8 +183,7 @@ async function main() {
 
   const courseMap = new Map();
   for (const file of files) {
-    const csv = fs.readFileSync(path.join(DATA_DIR, file), 'utf8');
-    const rows = parse(csv, { columns: true, skip_empty_lines: true, trim: true });
+    const rows = sectionRowsFromCsv(file, fs.readFileSync(path.join(DATA_DIR, file), 'utf8'));
     for (const row of rows) {
       const courseName = row['COURSE NAME'] || '';
       const [prefixNumber, ...titleParts] = courseName.split(' - ');
@@ -190,19 +198,9 @@ async function main() {
       const section = {
         sectionNumber: String(row['SECTION NUMBER'] || ''),
         instructor: { firstName, lastName },
-        year: row['YEAR'] ? String(row['YEAR']).trim() : DEFAULT_YEAR,
-        term: row['TERM'] ? String(row['TERM']).trim() : DEFAULT_TERM,
-        grades: {
-          A: Math.round(parseFloat(row['A']) || 0),
-          B: Math.round(parseFloat(row['B']) || 0),
-          C: Math.round(parseFloat(row['C']) || 0),
-          D: Math.round(parseFloat(row['D']) || 0),
-          F: Math.round(parseFloat(row['F']) || 0),
-          P: Math.round(parseFloat(row['P']) || 0),
-          NP: Math.round(parseFloat(row['NP']) || 0),
-          W: Math.round(parseFloat(row['W']) || 0),
-          I: Math.round(parseFloat(row['I']) || 0),
-        },
+        year: String(row['YEAR']).trim(),
+        term: String(row['TERM']).trim(),
+        grades: Object.fromEntries(GRADE_COLUMNS.map((grade) => [grade, Math.round(parseFloat(row[grade]) || 0)])),
       };
 
       const courseKey = keyForCourse(prefix, number);
@@ -269,6 +267,8 @@ if (require.main === module) {
 }
 
 module.exports = {
+  ENCRYPT_CSV_HEADER,
+  sectionRowsFromCsv,
   attachSpot,
   buildSpotIndex,
   courseWithGradedSections,

@@ -1,30 +1,45 @@
-export const SYSTEM_THEME_SCRIPT = `document.documentElement.classList.toggle("dark", window.matchMedia("(prefers-color-scheme: dark)").matches);`;
+import { flushSync } from "react-dom";
 
 export const THEME_TRANSITION_MS = 500;
+
+const listeners = new Set<() => void>();
+
+export function subscribeTheme(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function isDarkTheme() {
+  return document.documentElement.classList.contains("dark");
+}
+
+function applyTheme(dark: boolean) {
+  document.documentElement.classList.toggle("dark", dark);
+  for (const listener of listeners) listener();
+}
 
 let clearTransition: number | undefined;
 
 type ViewTransitionDocument = Document & {
-  startViewTransition?: (update: () => Promise<void> | void) => unknown;
+  startViewTransition?: (update: () => void) => unknown;
 };
 
 export function setDarkTheme(dark: boolean) {
   const root = document.documentElement;
   if (root.classList.contains("dark") === dark) return;
 
-  const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const doc = document as ViewTransitionDocument;
 
   if (!reduceMotion && typeof doc.startViewTransition === "function") {
-    doc.startViewTransition(async () => {
-      root.classList.toggle("dark", dark);
-      await new Promise((resolve) => window.setTimeout(resolve, 0));
-    });
+    doc.startViewTransition(() => flushSync(() => applyTheme(dark)));
     return;
   }
 
   root.classList.add("theme-switching");
-  root.classList.toggle("dark", dark);
+  applyTheme(dark);
   window.clearTimeout(clearTransition);
   clearTransition = window.setTimeout(
     () => root.classList.remove("theme-switching"),

@@ -8,22 +8,7 @@ You do not always know what you are signing up for until it is too late. `grades
 
 The Next.js app lives in `unt-grade-distribution/`; the Chrome extension lives in `extension/`.
 
-## What the app uses today
-
-The public website reads from **encrypted static data stored with the deployed site**, not live Postgres queries.
-
-- Course and instructor data is generated from CSV exports during the data-prep workflow.
-- The generated files live under `unt-grade-distribution/public/encrypted/`.
-- The browser downloads `manifest.json` and only the encrypted blob needed for the selected course or instructor.
-- Client-side WebCrypto decrypts the blob with `NEXT_PUBLIC_DATA_KEY`.
-
-## MCP access for agents
-
-The Vercel deployment exposes a read-only Streamable HTTP MCP endpoint at [`https://untgrades.app/api/mcp`](https://untgrades.app/api/mcp). Configure an MCP client to connect to that URL. See the [application README](unt-grade-distribution/README.md#mcp-server) for tool inputs and setup.
-
-## Request protection
-
-Website data files, compatibility APIs, MCP requests, and search logging are rate-limited. Production requires a shared Redis REST counter before deployment. See the [deployment and verification guide](unt-grade-distribution/RATE_LIMITS.md). Client-side encryption is not an access-control guarantee.
+The public website reads **encrypted static data deployed with the site**, not live Postgres queries; the browser decrypts each course with `NEXT_PUBLIC_DATA_KEY`. Agents can query the same data through the read-only [MCP endpoint](unt-grade-distribution/public/llms.txt). Requests are rate-limited, and production needs a shared Redis REST counter before deployment ([RATE_LIMITS.md](unt-grade-distribution/RATE_LIMITS.md)). Client-side encryption is not access control.
 
 ## Development workflow
 
@@ -33,15 +18,9 @@ Website data files, compatibility APIs, MCP requests, and search logging are rat
 4. Push the branch and open a PR into `main`.
 5. Wait for automated checks and review before merging.
 
-## Useful commands
+## Checks
 
-```bash
-cd unt-grade-distribution
-npm install
-npm test
-npx tsc --noEmit
-DATABASE_URL="postgresql://user:***@host:5432/db" DIRECT_URL="postgresql://user:***@host:5432/db" npm run build
-```
+Run `scripts/ci-local.sh`. CI runs the same script, plus the Redis and browser suites.
 
 ## Maintainers
 

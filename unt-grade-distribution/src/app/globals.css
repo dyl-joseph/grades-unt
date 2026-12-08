@@ -339,10 +339,6 @@ div:has(> .semester-controls) {
   display: none;
 }
 
-.dark .empty-search-game {
-  display: none;
-}
-
 .dark .empty-search {
   min-height: calc(100dvh - 144px);
 }

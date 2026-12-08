@@ -1,62 +1,21 @@
 # Data access rate limits
 
-## Deployment requirements
+`src/proxy.ts` charges every `/api/*` and `/encrypted/*` request against per-IP minute and hour budgets kept in a shared Redis counter. The default budgets live in `DEFAULTS` in `src/lib/rate-limit.ts`. Override a group with `RATE_LIMIT_<GROUP>_PER_MINUTE` and `RATE_LIMIT_<GROUP>_PER_HOUR`.
 
-**Configure a shared Redis REST backend in both the preview and production hosting environments before promotion.** Vercel builds fail before promotion when the required variables or quotas are missing/invalid. At runtime, protected routes return **503** when production configuration is missing, invalid, or unavailable. A successful build does not verify backend connectivity. The local-memory fallback is deliberately unavailable in production and on Vercel.
+## Before deploying
 
-Required server-only variables:
+**Set these server-only variables in both preview and production.** Vercel builds fail without them, and production returns 503 if Redis is missing or unreachable.
 
-- `RATE_LIMIT_REDIS_REST_URL`: HTTPS endpoint for a Redis REST service supporting `EVAL` (for example, an existing Upstash Redis REST endpoint)
-- `RATE_LIMIT_REDIS_REST_TOKEN`: its REST write token, stored as a hosting secret; never use a `NEXT_PUBLIC_` variable
-- `RATE_LIMIT_NAMESPACE`: optional, defaults to `unt-grades`. Use a separate preview namespace/backend, but keep the same namespace for all production aliases and instances. Changing it resets the effective quotas
+- `RATE_LIMIT_REDIS_REST_URL`: HTTPS endpoint of a Redis REST service that supports `EVAL`, such as Upstash.
+- `RATE_LIMIT_REDIS_REST_TOKEN`: its write token. Store it as a hosting secret, never in a `NEXT_PUBLIC_` variable.
+- `RATE_LIMIT_NAMESPACE` (optional, default `unt-grades`): use a separate namespace for preview, and the same one for every production alias. Changing it resets all quotas.
 
-The Vercel runtime uses **only** `x-vercel-forwarded-for`, and only when `VERCEL=1`. It does not use caller-supplied `X-Forwarded-For`, `X-Real-IP`, `Origin`, or install IDs as the primary identity. Missing or malformed trusted addresses fail closed.
+## Self-hosting
 
-For a self-hosted production deployment, additionally set `RATE_LIMIT_TRUSTED_IP_HEADER` to a header your trusted reverse proxy **overwrites**. Block direct access to the application origin. Merely configuring a header without enforcing that network boundary makes the identity spoofable. Any additional CDN must run the limiter before cache lookup; serving `/public/encrypted` separately bypasses this protection. Development without those variables uses one shared local-development identity and a bounded process-local store, only for local testing.
+On Vercel the client IP comes only from `x-vercel-forwarded-for`. Anywhere else, set `RATE_LIMIT_TRUSTED_IP_HEADER` to a header your reverse proxy **overwrites**, and block direct access to the origin; otherwise callers can spoof their identity. Any CDN in front must run the limiter before its cache, and serving `public/encrypted` from a separate host bypasses the limits entirely.
 
-## Coverage and defaults
+## Operating notes
 
-`src/proxy.ts` is the single quota enforcement point, before route handlers and static files. Its matcher covers `/api/:path*`, `/encrypted/:path*`, and percent-encoded path aliases. The limiter canonicalizes encoded aliases into the same quota group.
-
-| Group | Paths | Per minute/IP | Per hour/IP |
-| --- | --- | ---: | ---: |
-| Manifest | `/encrypted/manifest.json` | 120 | 1,200 |
-| Data | All other `/encrypted/*` paths, including blob and metadata files | 600 | 6,000 |
-| API | `/api/search`, `/api/course/*`, `/api/instructor/*`, other API paths | 120 | 1,200 |
-| MCP | `/api/mcp`, including GET and POST transport messages | 60 | 600 |
-| Log | `/api/search-log` | 60 | 600 |
-
-Override any group with `RATE_LIMIT_<GROUP>_PER_MINUTE` and `RATE_LIMIT_<GROUP>_PER_HOUR`, where `<GROUP>` is `MANIFEST`, `DATA`, `API`, `MCP`, or `LOG`. Values must be positive safe integers. Windows start with the first accepted request and reset at expiry; fixed windows permit a boundary burst. Both windows are always enforced.
-
-`X-Install-ID`, when present, adds a supplemental per-IP/per-install/per-group minute limit: 400 for data, 100 otherwise. `RATE_LIMIT_INSTALL_PER_MINUTE` overrides that value. Omitting or rotating the ID never bypasses the mandatory IP limits. IPv6 identities are normalized to /64; IPv4-mapped addresses share the IPv4 budget. Redis keys contain a SHA-256-derived address identifier rather than the address, and expire with the budget. This is pseudonymization, not anonymization.
-
-People sharing campus Wi-Fi/NAT also share a quota, so monitor real demand and tune those limits deliberately. Unauthenticated IP limits cannot distinguish a busy campus from a scraper, or prevent distributed scraping. `OPTIONS` requests are uncharged and never perform data/Redis work. Invalid or unsupported non-OPTIONS requests still consume a slot. Query strings, hostname aliases, and individual course paths do not create new budgets.
-
-An atomic Redis Lua operation checks every bucket before incrementing any. Rejected attempts do not charge a second bucket. Shared Redis expiry owns the reset time; separate serverless instances share the same counters. Every protected non-OPTIONS request, including denied attempts, makes one Redis REST/EVAL request. One HTTP call is not necessarily one billed Redis command: on Upstash, normal accepted requests execute 9 commands without an installation ID or 13 with one, counting EVAL; rejected requests execute 5 or 7. TTL-repair edge cases and read-region replication can add commands. See [command accounting](https://upstash.com/docs/redis/sdks/ratelimit-ts/costs). The request to Redis has a two-second timeout. Store/configuration failures return 503 with `Retry-After: 30`; exhausted quotas return 429 with the remaining reset delay. Both include browser/CDN no-store headers and return no grade data. Allowed static responses retain their existing caching policy: on Vercel, Routing Middleware runs before its CDN cache. Browser-cached data already delivered can naturally be reused without a new request.
-
-## MCP and payload handling
-
-Initialize, tools/list, tools/call, and GET transport requests all consume the MCP request budget. Every POST must contain a single JSON-RPC message. Legacy array batches are rejected with 400 before tools execute, closing the SDK's up-to-100-calls-per-request amplification path.
-
-MCP POST bodies are capped at 32 KiB and logging bodies at 4 KiB, based on actual streamed bytes, with a five-second body-read timeout. Oversized bodies return 413 before the adapter or logging write. Logging bodies must be objects. These bounds supplement platform-level request-size and execution limits.
-
-Client 429/5xx failures display retry-later messages; instructor fanout does not silently report partial grade distributions when throttled. There are no automatic retry loops.
-
-## Security boundary
-
-`NEXT_PUBLIC_DATA_KEY` is intentionally shipped to the browser. Encryption here is packaging/obfuscation, **not authorization or a guarantee against extraction**. A determined caller can decrypt any downloaded course just like the browser. The MCP and compatibility REST endpoints intentionally return plaintext answers within their quotas so ordinary clients keep working. Public repository files and previously downloaded data are also outside these request controls. Stronger confidentiality or per-person access requires authenticated authorization and a different data-distribution design.
-
-## Validation
-
-Local checks (Node 22):
-
-```sh
-npm ci --prefix unt-grade-distribution
-npm ci --prefix extension
-scripts/ci-local.sh
-(cd unt-grade-distribution && npx tsc --noEmit && npm run lint)
-```
-
-The CI-only `npm run test:redis` suite sends the production EVAL body through a loopback REST fixture to an isolated official Redis 7.4 container. It verifies real Lua execution, concurrent clients, atomic multi-bucket charging, expiry, and 429 headers without live credentials or paid quotas. Run it locally with an isolated Redis listening on loopback and `REDIS_TEST_PORT=6379 npm run test:redis` (requires `redis-cli`). It fails rather than silently skipping if Redis is unavailable.
-
-References: [Next.js proxy order](https://nextjs.org/docs/app/api-reference/file-conventions/proxy#execution-order), [Vercel Routing Middleware](https://vercel.com/docs/routing-middleware), [Vercel request headers](https://vercel.com/docs/headers/request-headers#x-vercel-forwarded-for), [Upstash REST API](https://upstash.com/docs/redis/features/restapi).
+- Everyone behind one campus Wi-Fi or NAT shares a quota, so tune the budgets against real demand. IP limits cannot tell a busy campus from a scraper, or stop distributed scraping.
+- Each charged request is one Redis REST call, but Upstash bills each command the Lua script runs (about 9–13 per accepted request). See [command accounting](https://upstash.com/docs/redis/sdks/ratelimit-ts/costs).
+- `NEXT_PUBLIC_DATA_KEY` ships to the browser, and the MCP and REST endpoints return plaintext within their quotas. These limits slow extraction; they are not authorization.

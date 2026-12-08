@@ -2,16 +2,20 @@
 const fs = require('fs');
 const path = require('path');
 const { parse } = require('csv-parse/sync');
+const { ENCRYPT_CSV_HEADER } = require('./encrypt-data');
 
 const DATA_DIR = path.join(__dirname, '..', 'prisma', 'data');
+const SOURCE_DIR = path.join(DATA_DIR, 'relational');
 const OUT_FILE = path.join(DATA_DIR, 'combined_for_encrypt.csv');
 
-function ensureExists(p) {
-  if (!fs.existsSync(p)) {
-    console.error('Missing expected file:', p);
-    process.exit(1);
-  }
-}
+const SOURCES = {
+  courses: { file: 'courses_rows.csv', columns: ['id', 'prefix', 'number', 'title'] },
+  instructors: { file: 'instructors_rows.csv', columns: ['id', 'first_name', 'last_name'] },
+  sections: {
+    file: 'sections_rows.csv',
+    columns: ['course_id', 'section_number', 'instructor_id', 'grade_a', 'grade_b', 'grade_c', 'grade_d', 'grade_f', 'grade_p', 'grade_np', 'grade_w', 'grade_i', 'year', 'term'],
+  },
+};
 
 function quoteCell(s) {
   if (s == null) return '';
@@ -22,74 +26,63 @@ function quoteCell(s) {
   return str;
 }
 
-function readCsv(name) {
-  const p = path.join(DATA_DIR, name);
-  ensureExists(p);
-  const raw = fs.readFileSync(p, 'utf8');
-  return parse(raw, { columns: true, skip_empty_lines: true, trim: true });
+function requireColumns(name, rows) {
+  const { file, columns } = SOURCES[name];
+  const missing = rows.length > 0 ? columns.filter((column) => !(column in rows[0])) : [];
+  if (missing.length) throw new Error(`${file} is missing columns: ${missing.join(', ')}`);
 }
 
-const coursesFile = 'courses_rows.csv';
-const instructorsFile = 'instructors_rows.csv';
-const sectionsFile = 'sections_rows.csv';
+function toEncryptRows({ courses, instructors, sections }) {
+  requireColumns('courses', courses);
+  requireColumns('instructors', instructors);
+  requireColumns('sections', sections);
 
-ensureExists(path.join(DATA_DIR, coursesFile));
-ensureExists(path.join(DATA_DIR, instructorsFile));
-ensureExists(path.join(DATA_DIR, sectionsFile));
+  const courseById = new Map(courses.map((r) => [String(r.id), r]));
+  const instructorById = new Map(instructors.map((r) => [String(r.id), r]));
 
-const courses = readCsv(coursesFile);
-const instructors = readCsv(instructorsFile);
-const sections = readCsv(sectionsFile);
+  return sections.map((s, index) => {
+    const where = `${SOURCES.sections.file} row ${index + 2}`;
+    const course = courseById.get(String(s.course_id));
+    if (!course) throw new Error(`${where}: course_id ${s.course_id} is not in ${SOURCES.courses.file}`);
+    if (!s.year || !s.term) throw new Error(`${where}: year and term are required`);
 
-const courseById = new Map();
-for (const r of courses) {
-  courseById.set(String(r.id), { prefix: r.prefix, number: r.number, title: r.title });
+    let teacherName = 'Staff';
+    if (s.instructor_id) {
+      const instructor = instructorById.get(String(s.instructor_id));
+      if (!instructor) throw new Error(`${where}: instructor_id ${s.instructor_id} is not in ${SOURCES.instructors.file}`);
+      teacherName = instructor.last_name ? `${instructor.last_name},${instructor.first_name}` : instructor.first_name || 'Staff';
+    }
+
+    return [
+      `${course.prefix} ${course.number} - ${course.title}`,
+      s.section_number,
+      teacherName,
+      s.year,
+      s.term,
+      ...['a', 'b', 'c', 'd', 'f', 'p', 'np', 'w', 'i'].map((grade) => Number(s[`grade_${grade}`] || 0)),
+    ];
+  });
 }
 
-const instrById = new Map();
-for (const r of instructors) {
-  instrById.set(String(r.id), { first_name: r.first_name || '', last_name: r.last_name || '' });
-}
-
-const outRows = [];
-for (const s of sections) {
-  const course = courseById.get(String(s.course_id));
-  if (!course) {
-    console.warn('Missing course for section', s);
-    continue;
-  }
-  const instr = instrById.get(String(s.instructor_id)) || { first_name: '', last_name: '' };
-  const g = {
-    A: Number(s.grade_a || 0),
-    B: Number(s.grade_b || 0),
-    C: Number(s.grade_c || 0),
-    D: Number(s.grade_d || 0),
-    F: Number(s.grade_f || 0),
-    P: Number(s.grade_p || 0),
-    NP: Number(s.grade_np || 0),
-    W: Number(s.grade_w || 0),
-    I: Number(s.grade_i || 0),
+function main() {
+  const read = (name) => {
+    const file = path.join(SOURCE_DIR, SOURCES[name].file);
+    if (!fs.existsSync(file)) throw new Error(`Missing expected file: ${file}`);
+    return parse(fs.readFileSync(file, 'utf8'), { columns: true, skip_empty_lines: true, trim: true });
   };
-  const courseName = `${course.prefix} ${course.number} - ${course.title}`;
-  const teacherName = instr.last_name ? `${instr.last_name},${instr.first_name}` : instr.first_name || instr.last_name || 'Staff';
-  const sectionNum = s.section_number || '';
-  const yearVal = s.year || '2025';
-  const termVal = s.term || 'Fall';
-  const row = [
-    courseName,
-    sectionNum,
-    teacherName,
-    yearVal,
-    termVal,
-    g.A, g.B, g.C, g.D, g.F, g.P, g.NP, g.W, g.I
-  ];
-  outRows.push({ row, total: g.A + g.B + g.C + g.D + g.F + g.P + g.NP + g.W + g.I });
+  const rows = toEncryptRows({ courses: read('courses'), instructors: read('instructors'), sections: read('sections') });
+  const lines = [ENCRYPT_CSV_HEADER, ...rows].map((row) => row.map(quoteCell).join(','));
+  fs.writeFileSync(OUT_FILE, lines.join('\n'));
+  console.log('Wrote combined CSV to', OUT_FILE);
 }
 
-const header = ['COURSE NAME','SECTION NUMBER','TEACHER NAME','YEAR','TERM','A','B','C','D','F','P','NP','W','I'];
-const lines = [header.map(quoteCell).join(',')];
-for (const r of outRows) {
-  lines.push(r.row.map(quoteCell).join(','));
+if (require.main === module) {
+  try {
+    main();
+  } catch (error) {
+    console.error(error.message);
+    process.exit(1);
+  }
 }
-fs.writeFileSync(OUT_FILE, lines.join('\n'));
-console.log('Wrote combined CSV to', OUT_FILE);
+
+module.exports = { toEncryptRows };

@@ -377,8 +377,9 @@ function useCompareSide(initialKind: CompareType, initialSelection: Selection) {
 
   const searchQuery = debouncedQuery.trim();
   const searching = searchQuery.length >= 2;
-  const currentSearch = searching && search?.kind === kind && search.query === searchQuery ? search : null;
-  const results = currentSearch?.results ?? NO_SUGGESTIONS;
+  const sameKindSearch = searching && search?.kind === kind ? search : null;
+  const currentSearch = sameKindSearch?.query === searchQuery ? sameKindSearch : null;
+  const results = (currentSearch ?? (sameKindSearch?.error ? null : sameKindSearch))?.results ?? NO_SUGGESTIONS;
   const loadingResults = searching && !currentSearch;
   const error = currentSearch?.error ?? null;
 
@@ -391,6 +392,7 @@ function useCompareSide(initialKind: CompareType, initialSelection: Selection) {
     setQuery("");
     setFocused(false);
     setSelected(null);
+    setLoaded(null);
   }, []);
 
   const onKindChange = useCallback(

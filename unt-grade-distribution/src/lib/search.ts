@@ -22,7 +22,7 @@ export function getSearchPlan(query: string) {
   if (isCourseQuery) {
     const match = compactCourseQuery.match(/^([a-z]{1,4})(\d.*)?$/);
     prefix = match?.[1]?.toUpperCase() ?? "";
-    number = match?.[2] ?? "";
+    number = match?.[2]?.toUpperCase() ?? "";
   }
 
   return {

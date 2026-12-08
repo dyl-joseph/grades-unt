@@ -1,38 +1,10 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-
-function subscribe(onStoreChange: () => void) {
-  if (typeof document === "undefined") {
-    return () => {};
-  }
-
-  const observer = new MutationObserver(onStoreChange);
-  observer.observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ["class"],
-  });
-
-  const onStorage = (event: StorageEvent) => {
-    if (event.key === "theme") {
-      onStoreChange();
-    }
-  };
-
-  window.addEventListener("storage", onStorage);
-
-  return () => {
-    observer.disconnect();
-    window.removeEventListener("storage", onStorage);
-  };
-}
-
-function getSnapshot() {
-  return document.documentElement.classList.contains("dark");
-}
+import { isDarkTheme, subscribeTheme } from "@/lib/theme";
 
 export function useTheme() {
-  const isDark = useSyncExternalStore(subscribe, getSnapshot, () => false);
+  const isDark = useSyncExternalStore(subscribeTheme, isDarkTheme, () => false);
 
   return {
     isDark,

@@ -33,18 +33,12 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
 
         {trimmedQuery && <SimilarSearches query={trimmedQuery} />}
 
-        <div className="empty-search-game mt-8 h-[min(55dvh,28rem)] w-full overflow-hidden rounded-2xl border border-ui-border bg-ui-surface">
+        <div className="mt-8 h-[min(55dvh,28rem)] dark:hidden w-full overflow-hidden rounded-2xl border border-ui-border bg-ui-surface">
           <iframe
             src="https://chromedino.com/color/embed/"
             title="Chrome Dino game"
             loading="lazy"
-            className="h-full w-full border-0 mix-blend-multiply dark:hidden"
-          />
-          <iframe
-            src="https://chromedino.com/batman/embed/"
-            title="Chrome Dino Batman game"
-            loading="lazy"
-            className="hidden h-full w-full border-0 dark:block"
+            className="h-full w-full border-0 mix-blend-multiply"
           />
         </div>
 

@@ -20,6 +20,7 @@ test("getSearchPlan identifies course-style queries and preserves title search",
   assert.equal(plan.instructorTake, 0);
   assert.equal(plan.prefix, "ACCT");
   assert.equal(plan.number, "2010");
+  assert.equal(getSearchPlan("cs 408c").number, "408C");
   assert.equal(plan.queryKind, "course");
 });
 

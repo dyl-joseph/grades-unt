@@ -7,7 +7,7 @@ import FallingLeaves from "@/components/FallingLeaves";
 import Starfield from "@/components/Starfield";
 import KofiWidget from "@/components/KofiWidget";
 import { HOME_DESCRIPTION, HOME_TITLE, SITE_NAME, SITE_URL } from "@/lib/seo";
-import { SYSTEM_THEME_SCRIPT } from "@/lib/theme";
+import { SYSTEM_THEME_SCRIPT } from "@/lib/theme-script";
 import "./globals.css";
 
 export const metadata: Metadata = {
