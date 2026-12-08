@@ -15,7 +15,7 @@ All source paths in the table are relative to `unt-grade-distribution/`. For the
 
 ## Generate the import graph
 
-From the repository root, run the following commands with Node 22 or 24.
+Install [Graphviz](https://graphviz.org/download/) so its `dot` command is on your PATH. On macOS you can run `brew install graphviz`. Then run these commands from the repository root.
 
 ```sh
 cd unt-grade-distribution
@@ -23,12 +23,12 @@ npm ci
 npm run graph
 ```
 
-Open `build/dependencies.svg` in a browser. An arrow points from the importing module to its dependency. Click a module to open its source file. The graph includes TypeScript types and dynamic imports under `src/`. Next.js routing, HTTP requests, and filesystem reads appear in the table above.
+Open `dependency-graph.html` in a browser. Hover over a module to highlight its imports and callers. Right-click to keep the highlight. Arrows point from an importing module to its dependency.
 
-To follow one part of the site, pass a path pattern. This example writes the MCP handler and its neighbors within two import steps to `build/dependencies-focused.svg`.
+The npm command runs [dependency-cruiser](https://github.com/sverweij/dependency-cruiser) with its built-in `dot-webpage` reporter. Its [configuration](unt-grade-distribution/.dependency-cruiser.json) resolves TypeScript aliases, includes type imports, and excludes tests. For the HTTP and filesystem connections that an import graph cannot show, see the table above.
+
+This command focuses the graph on imports within two steps of the MCP handler.
 
 ```sh
-npm run graph -- 'src/app/api/mcp'
+npm run graph -- --focus src/app/api/mcp --focus-depth 2 --output-to dependency-graph-mcp.html
 ```
-
-[dependency-cruiser](https://github.com/sverweij/dependency-cruiser) resolves imports using the application's TypeScript configuration. Viz.js renders the result locally.

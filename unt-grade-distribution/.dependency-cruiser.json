@@ -1,0 +1,8 @@
+{
+  "options": {
+    "tsConfig": { "fileName": "tsconfig.json" },
+    "tsPreCompilationDeps": true,
+    "includeOnly": "^src/",
+    "exclude": "\\.test\\.tsx?$"
+  }
+}

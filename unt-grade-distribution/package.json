@@ -14,7 +14,7 @@
     "lint": "eslint",
     "test:redis": "node --import tsx --test integration/rate-limit-redis.test.ts",
     "test:e2e": "playwright test",
-    "graph": "node tools/dependency-graph.mjs"
+    "graph": "depcruise src --output-type dot-webpage --output-to dependency-graph.html"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.3.1",
@@ -37,7 +37,6 @@
     "@types/pngjs": "^6.0.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@viz-js/viz": "3.31.0",
     "babel-plugin-react-compiler": "1.0.0",
     "csv-parse": "7.0.3",
     "dependency-cruiser": "18.9.0",
