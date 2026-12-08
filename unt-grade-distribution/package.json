@@ -46,6 +46,6 @@
     "pngjs": "^7.0.0",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
-    "typescript": "^5"
+    "typescript": "^7"
   }
 }
