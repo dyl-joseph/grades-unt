@@ -5,6 +5,9 @@ assertVercelRateLimitConfiguration();
 
 const nextConfig: NextConfig = {
   reactCompiler: true,
+  typescript: {
+    ignoreBuildErrors: process.env.SCROLL_BUILD_SKIP_TYPECHECK === "1",
+  },
   outputFileTracingIncludes: {
     "/api/mcp": ["./public/encrypted/**/*"],
     "/course/[prefix]/[number]": ["./public/encrypted/manifest.json"],
