@@ -11,11 +11,9 @@ The public app uses encrypted static files served from `public/encrypted/`:
 - `blobs/*.meta.json` contains the IV, salt, and PBKDF2 settings for each blob.
 - `src/lib/encryptedData.ts` loads the manifest, fetches the selected blob, derives a key with WebCrypto, decrypts the payload, and returns typed course/section data.
 
-Prisma/Postgres is still supported for data import, migrations, validation, and backend/API compatibility routes, but normal user-facing course and instructor page reads should stay on the encrypted static-data path.
-
 ## MCP server
 
-The Vercel deployment exposes a read-only Streamable HTTP MCP endpoint at `https://untgrades.app/api/mcp`. Configure this URL as a remote MCP server in your client's MCP settings. The endpoint reads the deployed encrypted data and uses `NEXT_PUBLIC_DATA_KEY`, the same value used to encrypt the files.
+The Vercel deployment exposes a read-only Streamable HTTP MCP endpoint at `https://untgrades.app/api/mcp`. Configure this URL as a remote MCP server in your client's MCP settings.
 
 Set `NEXT_PUBLIC_DATA_KEY` in the Vercel project to the value used for the deployed data, then redeploy the app. The endpoint provides these tools:
 
@@ -29,7 +27,7 @@ Course results include section grade counts, aggregate counts, and GPA. GPA uses
 
 Website manifest/blob reads, compatibility APIs, MCP transport, and search logging have shared IP-based minute/hour budgets. MCP continues to return useful numeric answers within its quota; over-limit requests return 429 with `Retry-After`. Website encryption does not make public data secret.
 
-**Before deployment, configure the server-only shared Redis REST counter. Production fails closed with 503 if it is missing or unavailable.** See [RATE_LIMITS.md](RATE_LIMITS.md) for defaults, campus/NAT tradeoffs, trusted-IP requirements, caching behavior, and preview verification. No production service is provisioned by this change.
+**Before deployment, configure the server-only shared Redis REST counter. Production fails closed with 503 if it is missing or unavailable.** See [RATE_LIMITS.md](RATE_LIMITS.md) for defaults, campus/NAT tradeoffs, trusted-IP requirements, and caching behavior.
 
 ## Getting started
 
@@ -54,15 +52,3 @@ npx tsc --noEmit
 DATABASE_URL="postgresql://user:***@localhost:5432/db" DIRECT_URL="postgresql://user:***@localhost:5432/db" npm run build
 ```
 
-`npm run lint` may report existing lint debt unrelated to a focused change; do not hide that result in PR notes.
-
-## Contribution workflow
-
-Use branches, PRs, checks, and review:
-
-1. Branch from `main`.
-2. Make and test the change locally.
-3. Commit with a conventional commit message.
-4. Push the branch.
-5. Open a PR into `main`.
-6. Review CI/Vercel checks and address failures before merge.

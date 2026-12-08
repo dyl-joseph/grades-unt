@@ -30,7 +30,7 @@ export default function Navbar() {
         </Link>
         {!isHome && (
           <div className={`hidden max-w-md flex-1 transition-all duration-300 sm:block ${scrolled ? "max-h-0 opacity-0" : "max-h-12 opacity-100"}`}>
-            <SearchBar compact />
+            <SearchBar key={pathname} compact />
           </div>
         )}
         <div className="nav-actions flex items-center gap-4">
@@ -40,7 +40,7 @@ export default function Navbar() {
       </div>
       {!isHome && (
         <div className={`px-4 py-2 transition-all duration-300 sm:hidden ${scrolled ? "max-h-0 overflow-hidden border-t-0 py-0 opacity-0" : "max-h-20 opacity-100"}`}>
-          <SearchBar compact />
+          <SearchBar key={pathname} compact />
         </div>
       )}
     </nav>

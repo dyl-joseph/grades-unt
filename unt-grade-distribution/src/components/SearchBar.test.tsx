@@ -94,7 +94,7 @@ test("changing the query cannot select suggestions from the previous query", asy
               pathname === "/course/ACCT/2010" ? "/" : "/course/ACCT/2010"
             ),
         }),
-        createElement(SearchBar)
+        createElement(SearchBar, { key: pathname })
       )
     );
   }
@@ -109,20 +109,20 @@ test("changing the query cannot select suggestions from the previous query", asy
     await Promise.resolve();
   });
 
-  const input = document.querySelector("input")!;
+  const input = () => document.querySelector("input")!;
   const setInputValue = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!;
   const changeQuery = (value: string) => {
-    setInputValue.call(input, value);
-    input.dispatchEvent(new window.Event("input", { bubbles: true }));
+    setInputValue.call(input(), value);
+    input().dispatchEvent(new window.Event("input", { bubbles: true }));
   };
 
   await act(async () => {
     changeQuery("ACCT 2010");
     await new Promise((resolve) => setTimeout(resolve, 300));
   });
-  assert.equal(input.getAttribute("aria-busy"), "true");
+  assert.equal(input().getAttribute("aria-busy"), "true");
   await act(async () => document.getElementById("change-path")!.click());
-  assert.equal(input.getAttribute("aria-busy"), "false");
+  assert.equal(input().getAttribute("aria-busy"), "false");
   assert.doesNotMatch(document.body.textContent ?? "", /ACCT 2010/);
   resolveManifest!(Response.json(manifest));
   await act(async () => {
@@ -133,12 +133,12 @@ test("changing the query cannot select suggestions from the previous query", asy
   await act(async () => changeQuery("CSCE 1030"));
   await act(async () => changeQuery("ACCT 2010"));
   assert.match(document.body.textContent ?? "", /ACCT 2010/);
-  assert.equal(input.getAttribute("aria-busy"), "false");
+  assert.equal(input().getAttribute("aria-busy"), "false");
 
   await act(async () => changeQuery("CSCE 1030"));
   assert.doesNotMatch(document.body.textContent ?? "", /ACCT 2010/);
   await act(async () => {
-    input.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    input().dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
   });
   assert.deepEqual(pushes, []);
 
@@ -168,13 +168,13 @@ test("changing the query cannot select suggestions from the previous query", asy
   );
   assert.ok(courseButton);
   assert.equal(courseButton.tabIndex, -1);
-  assert.equal(input.getAttribute("role"), "combobox");
-  const listbox = document.getElementById(input.getAttribute("aria-controls")!);
+  assert.equal(input().getAttribute("role"), "combobox");
+  const listbox = document.getElementById(input().getAttribute("aria-controls")!);
   assert.equal(listbox?.getAttribute("role"), "listbox");
   await act(async () => {
-    input.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    input().dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
   });
-  const highlightedOption = document.getElementById(input.getAttribute("aria-activedescendant")!);
+  const highlightedOption = document.getElementById(input().getAttribute("aria-activedescendant")!);
   assert.equal(highlightedOption?.getAttribute("role"), "option");
   assert.equal(highlightedOption?.getAttribute("aria-selected"), "true");
   assert.ok(listbox?.contains(highlightedOption));
@@ -209,7 +209,7 @@ test("changing the query cannot select suggestions from the previous query", asy
     await new Promise((resolve) => setTimeout(resolve, 300));
   });
   await act(async () => {
-    input.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    input().dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
   });
   assert.equal(pushes.at(-1), "/course/CSCE/1030");
   const keyboardLogBody = JSON.parse(String(searchLogRequests[3]?.body));

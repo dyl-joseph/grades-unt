@@ -3,8 +3,6 @@ import test from "node:test";
 import { NextRequest } from "next/server";
 import { buildSearchHeaders, getCourseSearchWhere, getInstructorSearchWhere, getSearchPlan, normalizeSearchQuery } from "@/lib/search";
 
-// lib/prisma reuses globalThis.prisma outside production; inject a client whose
-// queries fail so these tests never depend on whether a real database is reachable.
 const failingQuery = async () => { throw new Error("connect ECONNREFUSED 10.0.0.5:5432"); };
 Object.assign(globalThis, {
   prisma: { course: { findMany: failingQuery }, instructor: { findMany: failingQuery } },

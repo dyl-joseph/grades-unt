@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { buildSearchHeaders, getCourseSearchWhere, getInstructorSearchWhere, getSearchPlan } from "@/lib/search";
+import { buildSearchHeaders, getCourseSearchWhere, getInstructorSearchWhere, getSearchPlan, normalizeSearchQuery } from "@/lib/search";
 import {
   recordSearchCacheHit,
   recordSearchCacheMiss,
@@ -11,9 +11,8 @@ import {
 import { validateExtensionOrigin } from "@/lib/cors";
 import { NO_STORE_HEADERS } from "@/lib/no-store";
 
-/* ── In-memory LRU cache ─────────────────────────────── */
 const MAX_ENTRIES = 500;
-const TTL_MS = 5 * 60 * 1000; // 5 minutes
+const TTL_MS = 5 * 60 * 1000;
 
 interface CacheEntry {
   data: { courses: unknown[]; instructors: unknown[] };
@@ -47,8 +46,7 @@ export async function GET(request: NextRequest) {
   if (originReject) return originReject;
 
   const requestStart = performance.now();
-  // Collapse whitespace so the DB query matches what the normalized cache key represents.
-  const q = (request.nextUrl.searchParams.get("q") ?? "").trim().replace(/\s+/g, " ");
+  const q = normalizeSearchQuery(request.nextUrl.searchParams.get("q") ?? "");
   if (q.length < 2) {
     const durationMs = performance.now() - requestStart;
     recordSearchSkip(q, durationMs);
@@ -126,7 +124,6 @@ export async function GET(request: NextRequest) {
     console.error("Search API error:", error);
     const durationMs = performance.now() - requestStart;
     recordSearchError(cacheKey, durationMs, error, queryKind);
-    // Never cache failures at the CDN or echo database errors to clients.
     return NextResponse.json(
       { error: "Database query failed" },
       { status: 500, headers: { ...buildSearchHeaders({ totalDurationMs: durationMs, cacheState: "error", queryKind }), ...NO_STORE_HEADERS } }

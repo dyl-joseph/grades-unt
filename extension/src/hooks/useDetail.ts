@@ -6,7 +6,6 @@ export function useDetail() {
   const [instructorData, setInstructorData] = useState<InstructorDetailResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Only the most recent request may update state; earlier ones can resolve late.
   const latestRequest = useRef(0);
 
   const fetchCourse = useCallback(async (prefix: string, number: string) => {

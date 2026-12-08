@@ -12,8 +12,6 @@ import {
 const exec = promisify(execFile);
 const container = process.env.REDIS_TEST_CONTAINER;
 const port = process.env.REDIS_TEST_PORT;
-// This suite never accepts production URLs, credentials, or non-loopback hosts.
-// CI supplies an isolated official Redis service container; local runs use CLI.
 assert.ok(container || port, "Set REDIS_TEST_CONTAINER or REDIS_TEST_PORT for an isolated local Redis instance");
 if (container) assert.match(container, /^[a-zA-Z0-9_-]+$/);
 if (port) assert.ok(/^\d+$/.test(port) && Number(port) > 0 && Number(port) <= 65535);
@@ -33,9 +31,6 @@ const base = `integration-${randomUUID()}`;
 
 before(async () => {
   assert.equal(await redis("PING"), "PONG");
-  // Minimal Redis REST protocol fixture. The production adapter sends the real
-  // EVAL HTTP body; redis-cli forwards it unchanged to the actual Redis engine.
-  // Only the network destination is mapped to loopback, never TLS settings.
   server = createServer(async (req, res) => {
     try {
       assert.equal(req.method, "POST");
@@ -74,7 +69,6 @@ before(async () => {
 
 after(async () => {
   if (server) await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
-  // Delete only this run's disposable keys; never FLUSHDB/FLUSHALL.
   if (touchedKeys.size) await redis("DEL", ...touchedKeys);
 });
 
@@ -125,12 +119,10 @@ test("production Lua atomically admits concurrent requests across independent RE
   assert.ok(minuteTtl > 0 && minuteTtl <= 60_000);
   assert.ok(hourTtl > 0 && hourTtl <= 3_600_000);
 
-  // Expire real Redis keys to exercise each window without an hour-long sleep.
   await expire(keys[0]);
   const afterMinute = await Promise.all(Array.from({ length: 3 }, (_, i) => checkRequestLimit(request(), env, stores[i % 2])));
   assert.equal(afterMinute.filter(({ rejection }) => !rejection).length, 2);
   assert.equal(afterMinute.find(({ rejection }) => rejection)?.rejection?.status, 429);
-  // Hourly rejection must not charge the fresh minute window.
   assert.deepEqual(await redis("MGET", ...keys), ["2", "5"]);
   await Promise.all(keys.map(expire));
   assert.equal((await checkRequestLimit(request(), env, store())).rejection, undefined);

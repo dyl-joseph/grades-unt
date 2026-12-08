@@ -29,6 +29,8 @@ test("system theme wins over stale storage and live changes reset manual toggles
     Object.defineProperty(preference, "matches", { get: () => dark });
     dom.window.matchMedia = () => preference as unknown as MediaQueryList;
     dom.window.localStorage.setItem("theme", initialDark ? "light" : "dark");
+    const { SYSTEM_THEME_SCRIPT } = await import("@/lib/theme");
+    dom.window.eval(SYSTEM_THEME_SCRIPT);
     const { createRoot } = await import("react-dom/client");
     const { default: ThemeToggle } = await import("./ThemeToggle");
     const root = createRoot(dom.window.document.getElementById("root")!);

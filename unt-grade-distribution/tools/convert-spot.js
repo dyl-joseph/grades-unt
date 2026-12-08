@@ -1,11 +1,4 @@
 #!/usr/bin/env node
-/* eslint-disable @typescript-eslint/no-require-imports */
-// Convert a UNT SPOT (Student Perceptions of Teaching) section report into the
-// identifier-free CSV that tools/encrypt-data.js merges onto graded sections.
-//
-// The source report identifies instructors only by username and employee ID.
-// Neither is written out: ratings are joined to grade data by course, section
-// and semester, which already carries the instructor's name.
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
@@ -37,7 +30,6 @@ function normalizeSectionNumber(value) {
   return String(Number(sectionNumber));
 }
 
-/** Key shared with the encryptor: one section of one course in one semester. */
 function spotKey({ year, term, prefix, number, section }) {
   return [
     clean(year),
@@ -58,8 +50,6 @@ function toNumber(value) {
 function roundTenth(value) {
   return Math.round(value * 10) / 10;
 }
-
-// ── Minimal .xlsx reader (first worksheet only) ──────────────────────────────
 
 function readZipEntries(buffer) {
   let end = buffer.length - 22;
@@ -153,17 +143,6 @@ function readSourceRows(inputPath) {
   return parse(buffer.toString('utf8'), { columns: true, skip_empty_lines: true, trim: true, bom: true });
 }
 
-// ── Conversion ───────────────────────────────────────────────────────────────
-
-/**
- * Reduce report rows to one publishable rating per section.
- *
- * - Rows without a rating, or with fewer than `minResponses` completed
- *   questionnaires, are dropped: a median of a handful of answers is noise and
- *   can expose an individual student's response.
- * - A section evaluated separately for several instructors is dropped, because
- *   the report gives no name to say which rating belongs to whom.
- */
 function convertSpotRows(rows, { minResponses = DEFAULT_MIN_RESPONSES } = {}) {
   if (rows.length > 0) {
     const missing = Object.values(SOURCE).filter((column) => !(column in rows[0]));
@@ -190,8 +169,6 @@ function convertSpotRows(rows, { minResponses = DEFAULT_MIN_RESPONSES } = {}) {
     };
     if (!record.year || !record.term || !record.prefix || !record.number || !record.section) continue;
 
-    // Track every evaluation of the section, including unusable ones, so a
-    // team-taught section is never attributed to whichever row happened to pass.
     const key = spotKey(record);
     const entry = sections.get(key) || { evaluations: new Set(), record: null };
     entry.evaluations.add(record.evaluation);

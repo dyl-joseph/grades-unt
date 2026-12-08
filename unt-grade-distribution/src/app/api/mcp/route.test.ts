@@ -94,7 +94,6 @@ test("MCP rebuilds consumed streaming requests from fields and removes stale Con
   const rebuilt: Request[] = [];
   class HostedRequest extends NativeRequest {
     constructor(input: RequestInfo | URL, init?: RequestInit) {
-      // Model hosted Request implementations that cannot copy a consumed body.
       if (input instanceof NativeRequest && input.bodyUsed) throw new TypeError("Cannot copy a consumed request");
       super(input, init);
       if (input === url) rebuilt.push(this);

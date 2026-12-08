@@ -4,10 +4,6 @@ import pg from "pg";
 import fs from "fs";
 import path from "path";
 
-/**
- * Seed script using raw pg client (no Prisma transactions needed).
- * Works reliably through PgBouncer / pooled Postgres.
- */
 async function main() {
   const client = new pg.Client({
     connectionString: process.env.DIRECT_URL || process.env.DATABASE_URL,
@@ -38,14 +34,12 @@ async function main() {
 
     console.log(`Processing ${records.length} rows from ${file}...`);
 
-    // In-memory caches to avoid repeated DB lookups
     const courseCache = new Map<string, number>();
     const instructorCache = new Map<string, number>();
 
     for (let i = 0; i < records.length; i++) {
       const row = records[i];
 
-      // 1. Parse course name  "AARS 6840 - ORG AGING & HEALTH"
       const courseName = row["COURSE NAME"];
       const [prefixNumber, ...titleParts] = courseName.split(" - ");
       const title = titleParts.join(" - ").trim() || prefixNumber;
@@ -53,7 +47,6 @@ async function main() {
       const prefix = match ? match[1] : prefixNumber;
       const number = match ? match[2].trim() : "";
 
-      // 2. Parse teacher name  "Moore,Ami R"
       const teacherName = row["TEACHER NAME"];
       const commaIdx = teacherName.indexOf(",");
       const lastName =
@@ -65,7 +58,6 @@ async function main() {
           ? teacherName.substring(commaIdx + 1).trim()
           : "";
 
-      // 3. Parse grades
       const gradeA = Math.round(parseFloat(row["A"]) || 0);
       const gradeB = Math.round(parseFloat(row["B"]) || 0);
       const gradeC = Math.round(parseFloat(row["C"]) || 0);
@@ -79,7 +71,6 @@ async function main() {
         gradeA + gradeB + gradeC + gradeD + gradeF +
         gradeP + gradeNP + gradeW + gradeI;
 
-      // 4. Upsert course (cached)
       const courseKey = `${prefix}|${number}`;
       let courseId = courseCache.get(courseKey);
       if (!courseId) {
@@ -94,7 +85,6 @@ async function main() {
         courseCache.set(courseKey, courseId);
       }
 
-      // 5. Upsert instructor (cached)
       const instrKey = `${firstName}|${lastName}`;
       let instructorId = instructorCache.get(instrKey);
       if (!instructorId) {
@@ -109,7 +99,6 @@ async function main() {
         instructorCache.set(instrKey, instructorId);
       }
 
-      // 6. Upsert section
       await client.query(
         `INSERT INTO sections (section_number, course_id, instructor_id,
            grade_a, grade_b, grade_c, grade_d, grade_f,

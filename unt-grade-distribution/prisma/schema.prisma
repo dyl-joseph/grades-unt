@@ -8,9 +8,9 @@ datasource db {
 
 model Course {
   id       Int       @id @default(autoincrement())
-  prefix   String    // "CS", "AARS", "ACCT"
-  number   String    // "311", "6840", "408C" (String: UNT uses alphanumeric)
-  title    String    // "ORG AGING & HEALTH"
+  prefix   String
+  number   String
+  title    String
   sections Section[]
 
   @@unique([prefix, number])
@@ -21,8 +21,8 @@ model Course {
 
 model Instructor {
   id        Int       @id @default(autoincrement())
-  firstName String    @map("first_name")  // "Ami R"
-  lastName  String    @map("last_name")   // "Moore"
+  firstName String    @map("first_name")
+  lastName  String    @map("last_name")
   sections  Section[]
 
   @@unique([firstName, lastName])
@@ -33,7 +33,7 @@ model Instructor {
 
 model Section {
   id            Int        @id @default(autoincrement())
-  sectionNumber String     @map("section_number") // "1", "2", "501", etc.
+  sectionNumber String     @map("section_number")
 
   courseId      Int        @map("course_id")
   course        Course     @relation(fields: [courseId], references: [id])
@@ -41,7 +41,6 @@ model Section {
   instructorId  Int        @map("instructor_id")
   instructor    Instructor @relation(fields: [instructorId], references: [id])
 
-  // Grade counts (9 columns)
   gradeA       Int        @default(0) @map("grade_a")
   gradeB       Int        @default(0) @map("grade_b")
   gradeC       Int        @default(0) @map("grade_c")

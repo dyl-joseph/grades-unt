@@ -233,7 +233,6 @@ test("all route handlers leave enforcement to proxy, with exactly one charge per
     assert.equal(response.headers.has("x-ratelimit-remaining"), false, entry.path);
     assert.equal(fetchMock.mock.callCount(), before + 1, `${entry.path} must not charge again`);
   }
-  // Also guard paths that short-circuit before their main handler work above.
   for (const route of ["search", "course/[prefix]/[number]", "instructor/[id]", "search-log", "mcp"]) {
     const source = await readFile(new URL(`./app/api/${route}/route.ts`, import.meta.url), "utf8");
     assert.doesNotMatch(source, /checkRequestLimit|(?:from\s*["'][^"']*rate-limit)|(?:\.consume\s*\()/, route);

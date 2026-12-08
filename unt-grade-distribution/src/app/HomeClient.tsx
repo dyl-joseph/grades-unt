@@ -6,7 +6,6 @@ import SearchBar from "@/components/SearchBar";
 export default function HomeClient() {
   return (
     <div className="home-page flex h-[calc(100dvh-4rem-1px)] flex-col items-center justify-center overflow-hidden px-4">
-      {/* Title */}
       <div className="home-title mt-4 mb-8 select-none text-center">
         <p className="select-none text-2xl font-medium tracking-wide sm:text-2xl text-ui-accent">
           University of North Texas
@@ -19,12 +18,10 @@ export default function HomeClient() {
         </p>
       </div>
 
-      {/* Search bar — centered, no card */}
       <div className="relative w-full max-w-3xl">
         <SearchBar />
       </div>
 
-      {/* Hint */}
       <div className="home-hints mt-4 flex flex-col items-center gap-2 text-center">
         <p className="select-none text-base text-ui-muted">
           Search by course (e.g., &ldquo;ACCT 2010&rdquo;) or professor name

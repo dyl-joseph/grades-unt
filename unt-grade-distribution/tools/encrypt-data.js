@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-/* eslint-disable @typescript-eslint/no-require-imports */
-// Build-time encryptor: read CSVs from prisma/data, group per-course, and
-// produce encrypted blobs + manifest in public/encrypted.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -93,7 +90,6 @@ function manifestTokensForCourse(course) {
   ];
 }
 
-/** Index SPOT rows (see tools/convert-spot.js) by course, section and semester. */
 function buildSpotIndex(rows) {
   const index = new Map();
   for (const row of rows) {
@@ -110,7 +106,6 @@ function buildSpotIndex(rows) {
         cei: Number.isFinite(cei) ? cei : null,
         responses,
         enrolled: Number(row.ENROLLED) || 0,
-        // Cross-listed sections share one evaluation; the key lets pages count it once.
         ...(evaluationId
           ? { evaluation: `${String(row.YEAR).trim()}-${String(row.TERM).trim().toLowerCase()}-${evaluationId}` }
           : {}),
@@ -120,11 +115,6 @@ function buildSpotIndex(rows) {
   return index;
 }
 
-/**
- * Attach SPOT ratings to the matching sections. A rating is only attached when
- * exactly one graded row exists for the section, so a section split across
- * several instructor rows never shows one evaluation under every name.
- */
 function attachSpot(courses, spotIndex) {
   if (spotIndex.size === 0) return 0;
 

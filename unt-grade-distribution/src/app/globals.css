@@ -1,10 +1,7 @@
 @import "tailwindcss";
 
-/* Enable class-based dark mode (for manual toggle) */
 @variant dark (&:where(.dark, .dark *));
 
-/* Both themes share one quiet data-workspace design. The ui-* roles below
-   are the light values; .dark swaps them, so components name a role once. */
 @theme {
   --color-ui-page: #f2ede4;
   --color-ui-surface: #faf7f1;
@@ -36,7 +33,6 @@
   --color-jungle-tan-dark: #BBA882;
 }
 
-/* Dark mode keeps its original palette. */
 .dark {
   color-scheme: dark;
   --color-ui-page: #0f1111;
@@ -59,7 +55,6 @@ body {
   color: var(--color-ui-text);
 }
 
-/* Long pages use painted stars instead of fixed animated compositor layers. */
 .dark body:not(:has(.home-page)) {
   background-image:
     radial-gradient(1px 1px at 27px 19px, #ffffff70 98%, transparent),
@@ -111,8 +106,6 @@ button:disabled {
   backdrop-filter: none;
 }
 
-/* Once the page scrolls, the sticky navbar needs its own background so
-   content doesn't show through behind the logo and icons. */
 .site-nav.is-scrolled {
   background: var(--color-ui-page);
   border-bottom: 1px solid var(--color-ui-border);
@@ -151,7 +144,6 @@ button:disabled {
   height: 21px;
 }
 
-/* A collapsed navbar search must become visible when reached by keyboard. */
 .site-nav div:has(> .course-search):focus-within {
   max-height: 80px;
   opacity: 1;
@@ -308,20 +300,17 @@ div:has(> .semester-controls) {
   font-variant-numeric: tabular-nums;
 }
 
-/* Same muted badge treatment in both themes, so color reads as a hint, not a highlight. */
-.gpa-value.bg-green-500 { background: #dcefe2; color: #1d5c33; }
-.gpa-value.bg-yellow-400 { background: #f6ecc9; color: #6b5310; }
-.gpa-value.bg-orange-500 { background: #f9e1d0; color: #8a3f12; }
-.gpa-value.bg-red-600 { background: #f8dcdf; color: #9b1c2c; }
-.gpa-value.bg-gray-400 { background: var(--color-ui-raised); color: var(--color-ui-muted); }
-.dark .gpa-value.bg-green-500 { background: #254b38; color: #a5e4be; }
-.dark .gpa-value.bg-yellow-400 { background: #443a21; color: #f2d78c; }
-.dark .gpa-value.bg-orange-500 { background: #4b3022; color: #f5be93; }
-.dark .gpa-value.bg-red-600 { background: #4c292d; color: #ffb3b8; }
-.dark .gpa-value.bg-gray-400 { background: var(--color-ui-raised); color: var(--color-ui-muted); }
+.gpa-high { background: #dcefe2; color: #1d5c33; }
+.gpa-mid { background: #f6ecc9; color: #6b5310; }
+.gpa-low { background: #f9e1d0; color: #8a3f12; }
+.gpa-failing { background: #f8dcdf; color: #9b1c2c; }
+.gpa-none { background: var(--color-ui-raised); color: var(--color-ui-muted); }
+.dark .gpa-high { background: #254b38; color: #a5e4be; }
+.dark .gpa-mid { background: #443a21; color: #f2d78c; }
+.dark .gpa-low { background: #4b3022; color: #f5be93; }
+.dark .gpa-failing { background: #4c292d; color: #ffb3b8; }
+.dark .gpa-none { background: var(--color-ui-raised); color: var(--color-ui-muted); }
 
-/* Ko-fi link: a small flat pill pinned to the bottom-right of the viewport.
-   Static on purpose: no animation, so long pages keep no moving fixed layer. */
 .support-widget {
   position: fixed;
   right: 20px;
@@ -350,7 +339,6 @@ div:has(> .semester-controls) {
   display: none;
 }
 
-/* The no-results game stays in light mode; dark mode keeps it hidden as before. */
 .dark .empty-search-game {
   display: none;
 }
@@ -368,7 +356,6 @@ div:has(> .semester-controls) {
   border-color: var(--color-ui-control);
 }
 
-/* Preserve the original desktop scale and compact mobile layout. */
 @media (min-width: 640px) {
   .site-nav > div:first-child { gap: 20px; }
   .site-nav a[href="/"] { font-size: 34px; letter-spacing: normal; }
@@ -429,7 +416,6 @@ div:has(> .semester-controls) {
   }
 }
 
-/* A sparse white star field drifts only a few pixels over a long cycle. */
 .starfield {
   animation: star-drift 120s ease-in-out infinite alternate;
 }
@@ -444,13 +430,10 @@ div:has(> .semester-controls) {
   box-shadow: none;
 }
 
-/* Keyboard focus stays inside the input, without an outer halo. */
 .course-search input:focus-visible {
   box-shadow: inset 0 -2px var(--color-ui-accent);
 }
 
-/* Each group of stars twinkles from a tenth of their own opacity up to full
-   (see Starfield). */
 .star-group {
   animation: star-twinkle 18s ease-in-out infinite;
 }
@@ -460,16 +443,8 @@ div:has(> .semester-controls) {
   50% { opacity: 1; }
 }
 
-/* The starfield is invisible in light mode, so its stars stop twinkling there
-   instead of being animated on every frame behind the falling leaves. */
 :root:not(.dark) :is(.starfield, .star-group) {
   animation-play-state: paused;
-}
-
-/* Light mode: keep any remaining gray utility labels at readable contrast. */
-:root:not(.dark) {
-  --color-gray-400: #4b5563;
-  --color-gray-500: #4b5563;
 }
 
 :root:not(.dark) .course-search input::placeholder {
@@ -477,12 +452,6 @@ div:has(> .semester-controls) {
   opacity: 1;
 }
 
-/* Fallback for browsers without view transitions: while the theme switches
-   (see lib/theme.ts), every page color changes
-   together over the same half second. The starfield keeps its own fade, and
-   its stars are left out entirely: they are fixed white dots, and giving each
-   of the hundreds of SVG circles its own set of transitions stalled the first
-   frame of every switch for several hundred milliseconds. */
 @media (prefers-reduced-motion: no-preference) {
   .theme-switching,
   .theme-switching *:not(.starfield-layer, .starfield-layer *),
@@ -495,17 +464,12 @@ div:has(> .semester-controls) {
   }
 }
 
-/* Where view transitions are supported (see lib/theme.ts), the whole page
-   crossfades between themes as one snapshot instead. */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation-duration: 500ms;
   animation-timing-function: ease-in-out;
 }
 
-/* The starfield fades out while its stars grow into leaves, and fades back in
-   once the leaves have settled into stars (see FallingLeaves). It sits on its
-   own compositor layer so those long fades don't repaint every star. */
 .starfield-layer {
   will-change: opacity;
   opacity: 0;
@@ -519,10 +483,6 @@ div:has(> .semester-controls) {
   transition: opacity 1400ms ease-in-out 900ms, visibility 0s;
 }
 
-/* During a crossfade to light, the old snapshot already carries the stars out
-   (and FallingLeaves draws its own dots for the stars that become leaves), so
-   the live starfield hides at once instead of being repainted on every frame
-   of the crossfade. */
 :root:active-view-transition:not(.dark) .starfield-layer {
   transition: none;
 }

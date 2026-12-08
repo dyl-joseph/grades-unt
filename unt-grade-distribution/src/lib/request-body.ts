@@ -4,8 +4,6 @@ export class RequestBodyError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
 }
 
-// Bound the actual streamed bytes, not only an optional/spoofable Content-Length.
-// Used before adapters that would otherwise eagerly clone and parse the body.
 export async function readBoundedJson(request: Request, maxBytes: number): Promise<unknown> {
   const declared = Number(request.headers.get("content-length"));
   if (Number.isFinite(declared) && declared > maxBytes) throw new RequestBodyError("Request body is too large", 413);

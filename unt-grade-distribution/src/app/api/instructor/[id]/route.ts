@@ -21,8 +21,6 @@ export async function GET(
   const params = (await ctx.params) ?? {};
   const id = coerceRouteParam(params.id);
   const instructorId = Number(id);
-  // Reject "", "1.5", "1e3", "Infinity", out-of-range, etc. before they reach
-  // Prisma: Instructor.id is a Postgres Int (max 2147483647).
   if (!id || !/^\d+$/.test(id) || instructorId < 1 || instructorId > PG_INT_MAX) {
     return NextResponse.json({ sections: [] }, { status: 400 });
   }

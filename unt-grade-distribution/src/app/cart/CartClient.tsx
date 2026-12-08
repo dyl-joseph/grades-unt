@@ -16,7 +16,6 @@ export default function CartClient() {
     downloadCartPDF(items);
   };
 
-  // Compute overall averages
   const overallGPA =
     items.length > 0
       ? calculateGPA(
@@ -70,7 +69,6 @@ export default function CartClient() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
-      {/* Header */}
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-ui-text sm:text-3xl">
@@ -104,7 +102,6 @@ export default function CartClient() {
         </div>
       </div>
 
-      {/* Course cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((item: CartItem) => (
           <CartCourseCard
@@ -118,7 +115,6 @@ export default function CartClient() {
   );
 }
 
-/* ── Individual course card ──────────────────────────── */
 function CartCourseCard({
   item,
   onRemove,
@@ -130,7 +126,6 @@ function CartCourseCard({
 
   return (
     <div className="relative rounded-xl border p-4 border-ui-border bg-ui-surface">
-      {/* Remove button */}
       <button
         onClick={onRemove}
         className="absolute right-2 top-2 rounded-md p-1 transition-colors hover:text-red-500 text-ui-muted dark:hover:text-red-400"
@@ -152,7 +147,6 @@ function CartCourseCard({
         </svg>
       </button>
 
-      {/* Course info */}
       <Link
         href={`/course/${item.prefix}/${item.number}`}
         className="group"
@@ -165,7 +159,6 @@ function CartCourseCard({
         </p>
       </Link>
 
-      {/* Stats */}
       <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-ui-muted">
         <span className="flex items-center gap-1">
           GPA: <GpaBadge gpa={item.gpa} />
@@ -174,7 +167,6 @@ function CartCourseCard({
         <span>{item.totalEnroll.toLocaleString()} students</span>
       </div>
 
-      {/* Mini chart */}
       <div className="mt-3">
         <GradeChart data={chartData} />
       </div>

@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { NextRequest } from "next/server";
 
-// lib/prisma reuses globalThis.prisma outside production; inject a fake before any import.
 const findUnique = { calls: 0 };
 Object.assign(globalThis, {
   prisma: { instructor: { findUnique: async () => { findUnique.calls += 1; return null; } } },

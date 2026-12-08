@@ -31,7 +31,6 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
           Nothing matched &ldquo;{searchedQuery}&rdquo;
         </p>
 
-        {/* Only suggest for a real query; the display fallback would fuzzy-match unrelated names. */}
         {trimmedQuery && <SimilarSearches query={trimmedQuery} />}
 
         <div className="empty-search-game mt-8 h-[min(55dvh,28rem)] w-full overflow-hidden rounded-2xl border border-ui-border bg-ui-surface">

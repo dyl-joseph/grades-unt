@@ -16,6 +16,16 @@ interface SearchBarProps {
 const MIN_QUERY_LENGTH = 2;
 const DEBOUNCE_MS = 250;
 const MAX_CLIENT_CACHE_ENTRIES = 25;
+const clientCache = new Map<string, SearchResult>();
+
+function rememberResult(key: string, value: SearchResult) {
+  clientCache.delete(key);
+  clientCache.set(key, value);
+  if (clientCache.size > MAX_CLIENT_CACHE_ENTRIES) {
+    const oldest = clientCache.keys().next().value;
+    if (oldest !== undefined) clientCache.delete(oldest);
+  }
+}
 
 type SearchSuggestion = SearchResult["courses"][number] | SearchResult["instructors"][number];
 
@@ -44,7 +54,6 @@ export default function SearchBar({
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const requestId = useRef(0);
-  const clientCache = useRef(new Map<string, SearchResult>());
 
   useEffect(() => {
     void fetchManifest().catch(() => undefined);
@@ -61,7 +70,7 @@ export default function SearchBar({
     setError(null);
     setHighlightIdx(-1);
 
-    const cached = clientCache.current.get(normalized);
+    const cached = clientCache.get(normalized);
     setResults(cached ?? null);
     setIsOpen(Boolean(cached));
     setLoading(normalized.length >= MIN_QUERY_LENGTH && !cached);
@@ -69,16 +78,6 @@ export default function SearchBar({
       setQueryRevision((revision) => revision + 1);
     }
   }, [query, normalizeQuery, normalizedDebouncedQuery]);
-
-  const rememberResult = useCallback((key: string, value: SearchResult) => {
-    const cache = clientCache.current;
-    if (cache.has(key)) cache.delete(key);
-    cache.set(key, value);
-    if (cache.size > MAX_CLIENT_CACHE_ENTRIES) {
-      const oldest = cache.keys().next().value;
-      if (oldest !== undefined) cache.delete(oldest);
-    }
-  }, []);
 
   const hasQuery = debouncedQuery.length >= MIN_QUERY_LENGTH;
   const showCoursesFirst = /\d/.test(normalizedDebouncedQuery) || /\b[a-z]{1,4}\s*\d/i.test(normalizedDebouncedQuery);
@@ -88,20 +87,8 @@ export default function SearchBar({
     if (normalized.length < MIN_QUERY_LENGTH) return;
     const currentRequestId = requestId.current;
 
-    const cached = clientCache.current.get(normalized);
-    if (cached) {
-      setResults(cached);
-      setIsOpen(true);
-      setHighlightIdx(-1);
-      setLoading(false);
-      setError(null);
-      return;
-    }
-
-    setError(null);
-
-    searchManifest(normalized)
-      .then((data) => data as SearchResult)
+    const cached = clientCache.get(normalized);
+    (cached ? Promise.resolve(cached) : searchManifest(normalized).then((data) => data as SearchResult))
       .then((data) => {
         rememberResult(normalized, data);
         if (requestId.current !== currentRequestId) return;
@@ -109,6 +96,7 @@ export default function SearchBar({
         setIsOpen(true);
         setHighlightIdx(-1);
         setLoading(false);
+        setError(null);
       })
       .catch((cause: unknown) => {
         if (requestId.current !== currentRequestId) return;
@@ -120,7 +108,7 @@ export default function SearchBar({
     return () => {
       if (requestId.current === currentRequestId) requestId.current += 1;
     };
-  }, [debouncedQuery, normalizeQuery, queryRevision, rememberResult]);
+  }, [debouncedQuery, normalizeQuery, queryRevision]);
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -134,17 +122,6 @@ export default function SearchBar({
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
   }, []);
-
-  useEffect(() => {
-    requestId.current += 1;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset stale navbar SearchBar state on route change
-    setNavigatingId(null);
-    setResults(null);
-    setIsOpen(false);
-    setHighlightIdx(-1);
-    setLoading(false);
-    setError(null);
-  }, [pathname]);
 
   const allItems = useCallback(() => {
     if (!results) return [];
@@ -257,7 +234,6 @@ export default function SearchBar({
       const targetIdx = highlightIdx >= 0 ? highlightIdx : 0;
       const item = items[targetIdx];
       if (item) {
-        // Keyboard selections are logged the same way as clicks.
         const suggestion = item.type === "course"
           ? results?.courses.find((course) => `${course.prefix}/${course.number}` === item.id)
           : results?.instructors.find((instructor) => String(instructor.id) === item.id);

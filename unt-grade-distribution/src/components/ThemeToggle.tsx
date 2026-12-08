@@ -1,29 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useTheme } from "@/hooks/useTheme";
 import { setDarkTheme } from "@/lib/theme";
 
+const subscribeNothing = () => () => {};
+
 export default function ThemeToggle() {
   const { isDark } = useTheme();
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(subscribeNothing, () => true, () => false);
 
   useEffect(() => {
     const preference = window.matchMedia("(prefers-color-scheme: dark)");
     const applySystemTheme = () => setDarkTheme(preference.matches);
-
-    // The inline script in layout.tsx already set the theme before paint.
-    document.documentElement.classList.toggle("dark", preference.matches);
     preference.addEventListener("change", applySystemTheme);
-    const timeout = window.setTimeout(() => setMounted(true), 0);
-
-    return () => {
-      window.clearTimeout(timeout);
-      preference.removeEventListener("change", applySystemTheme);
-    };
+    return () => preference.removeEventListener("change", applySystemTheme);
   }, []);
 
-  // Manual changes last for this page session; the OS remains the default.
   const toggle = () => {
     setDarkTheme(!isDark);
   };
@@ -39,7 +32,6 @@ export default function ThemeToggle() {
       aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
     >
       {isDark ? (
-        // Sun icon
         <svg
           className="h-[30px] w-[30px]"
           fill="none"
@@ -54,7 +46,6 @@ export default function ThemeToggle() {
           />
         </svg>
       ) : (
-        // Moon icon
         <svg
           className="h-[30px] w-[30px]"
           fill="none"

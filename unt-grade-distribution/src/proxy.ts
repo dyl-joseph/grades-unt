@@ -35,8 +35,6 @@ export async function proxy(request: NextRequest) {
     return new NextResponse(null, { status: 204, headers: cors });
   }
 
-  // This is the single enforcement point, before handlers AND static/CDN reads.
-  // Never trust a client-supplied "already checked" header or charge in routes too.
   const { headers, rejection } = await checkRequestLimit(request);
   const response = rejection ?? NextResponse.next();
   for (const [name, value] of headers) response.headers.set(name, value);

@@ -65,6 +65,5 @@ export async function logSearchEvent(args: SearchLogArgs) {
       keepalive: true,
     });
   } catch {
-    // Search logging must never block the UI.
   }
 }
