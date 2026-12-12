@@ -66,3 +66,12 @@ test("GitHub CI runs WebKit scroll tests in the locked Playwright image", () => 
   assert.match(scrollJob, /run: npm --prefix unt-grade-distribution run test:e2e -- --project=webkit/);
   assert.match(scrollJob, /name: scroll-regression-traces-webkit/);
 });
+
+test("Bombadil runs on every pull request and retains failure evidence", () => {
+  const bombadil = fs.readFileSync(path.join(repoRoot, ".github/workflows/bombadil.yml"), "utf8");
+  assert.match(bombadil, /^on:\n  pull_request:\n  merge_group:\n/m);
+  assert.match(bombadil, /^permissions:\n  contents: read$/m);
+  assert.match(bombadil, /run: npm --prefix unt-grade-distribution run test:bombadil/);
+  assert.doesNotMatch(bombadil, /continue-on-error|pull_request_target/);
+  assert.match(bombadil, /uses: actions\/upload-artifact@v\d+\n +if: failure\(\)/);
+});
