@@ -153,6 +153,12 @@ test("changing the query cannot select suggestions from the previous query", asy
   for (const option of document.querySelectorAll<HTMLElement>('[role="option"]')) {
     assert.equal(option.tabIndex, -1);
   }
+  const suggestions = document.querySelectorAll('[role="option"]');
+  assert.equal(suggestions.length, 2);
+  await act(async () => {
+    input().dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+  });
+  assert.equal(input().getAttribute("aria-activedescendant"), suggestions[1].id);
   await act(async () => instructorButton.click());
   await act(async () => document.getElementById("change-path")!.click());
 

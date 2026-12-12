@@ -1,0 +1,126 @@
+import { test, expect } from "@playwright/test";
+
+const course = "/course/CSCE/1100";
+const courseHeading = "CSCE 1100 — Verification Algorithms";
+
+test("@search wraps keyboard selection, dismisses and searches by first name", async ({ page }) => {
+  await page.goto("/");
+  const search = page.getByRole("combobox");
+  await search.fill("Fixture");
+  await expect(page.getByRole("option")).toHaveCount(2);
+  await search.press("ArrowUp");
+  await expect(page.getByRole("option", { selected: true })).toHaveText("Fixture, Nora");
+  await search.press("ArrowDown");
+  await expect(page.getByRole("option", { selected: true })).toHaveText("Fixture, Ada");
+  await search.press("Escape");
+  await expect(search).not.toBeFocused();
+  await expect(search).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await search.fill("Nora Fixture");
+  await expect(page.getByRole("option")).toHaveText("Fixture, Nora");
+  await search.press("Enter");
+  await expect(page.getByRole("heading", { name: "Nora Fixture" })).toBeVisible();
+  await expect(page.getByText("Section 002", { exact: true })).toBeVisible();
+});
+
+test("@search recovers when the manifest becomes available", async ({ page }) => {
+  const manifest = "**/encrypted/manifest.json";
+  await page.route(manifest, route => route.fulfill({ status: 503 }));
+  await page.goto("/");
+  const search = page.getByRole("combobox");
+  await search.fill("CSCE");
+  await expect(page.getByText(/Could not load search results/)).toBeVisible();
+  await expect(search).toHaveAttribute("aria-invalid", "true");
+  await page.unroute(manifest);
+  await search.fill("MATH");
+  await page.getByRole("option", { name: /MATH 1200/ }).click();
+  await expect(page.getByRole("heading", { name: /Verification Algebra/ })).toBeVisible();
+});
+
+test("@grades recovers from missing courses and instructors", async ({ page }) => {
+  await page.goto("/course/CSCE/9999");
+  await expect(page.getByText("Course not found")).toBeVisible();
+  await page.getByRole("button", { name: "Go Home" }).click();
+  await expect(page.getByRole("heading", { name: "Grade Explorer" })).toBeVisible();
+  await page.goto("/instructor/Unknown%2CPerson");
+  await expect(page.getByText("Instructor not found")).toBeVisible();
+  await page.getByRole("combobox").fill("CSCE");
+  await page.getByRole("option", { name: /CSCE 1100/ }).click();
+  await expect(page.getByRole("heading", { name: courseHeading })).toBeVisible();
+});
+
+test("@grades shows a retry delay and reloads encrypted data", async ({ page }) => {
+  const blobs = "**/encrypted/blobs/*.bin";
+  await page.route(blobs, route => route.fulfill({ status: 429, headers: { "Retry-After": "12" } }));
+  await page.goto(course);
+  await expect(page.getByText("Too many course data requests. Please try again in 12 seconds.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save bookmark" })).toHaveCount(0);
+  await page.unroute(blobs);
+  await page.reload();
+  await expect(page.getByText("8 total students")).toBeVisible();
+});
+
+test("@grades restores individual semesters and all sections independently", async ({ page }) => {
+  await page.goto(course);
+  const distribution = page.locator("#course-distribution-semester");
+  const summary = page.locator("#course-summary-semesters");
+  const allSections = summary.getByRole("checkbox", { name: "All semesters" });
+  await allSections.uncheck();
+  await expect(page.getByText(/^Section 00[12]$/)).toHaveCount(0);
+  await distribution.getByRole("checkbox", { name: "Spring 2026" }).uncheck();
+  await expect(page.getByLabel("Average GPA: 2.50", { exact: true })).toBeVisible();
+  await summary.getByRole("checkbox", { name: "Spring 2026" }).check();
+  await expect(page.getByText("Section 001")).toBeVisible();
+  await expect(page.getByText("Section 002")).toHaveCount(0);
+  await summary.getByRole("checkbox", { name: "Fall 2025" }).check();
+  await expect(allSections).toBeChecked();
+  await expect(page.getByText("Section 002")).toBeVisible();
+  await expect(distribution.getByRole("checkbox", { name: "Spring 2026" })).not.toBeChecked();
+});
+
+test("@saved opens a bookmarked course and shares an instructor link", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto(course);
+  await page.getByRole("button", { name: "Save bookmark" }).click();
+  await page.getByRole("link", { name: "Saved courses with 1 items" }).click();
+  await page.getByRole("link", { name: /CSCE 1100/ }).click();
+  await expect(page.getByRole("button", { name: "Remove bookmark" })).toBeVisible();
+  const spring = page.locator("section").filter({ hasText: "Section 001" });
+  await spring.getByRole("button", { name: "Share" }).click();
+  await expect(spring.getByText("Copied!")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    new URL("/instructor/Fixture%2CAda", page.url()).href
+  );
+});
+
+test("@compare recovers from a bad link and compares like selections", async ({ page }) => {
+  await page.goto("/compare?type=course&a=CSCE:9999");
+  const left = page.locator("section").filter({ hasText: "Left side" });
+  const right = page.locator("section").filter({ hasText: "Right side" });
+  await expect(left.getByRole("alert")).toHaveText("That selection could not be loaded.");
+  await left.getByRole("button", { name: "Clear" }).click();
+  await expect(left.getByRole("alert")).toHaveCount(0);
+  const query = left.getByRole("textbox");
+  const suggestion = left.getByRole("button", { name: /CSCE 1100/ });
+  await query.fill("CSCE");
+  await expect(suggestion).toBeVisible();
+  await query.fill("missing");
+  await expect(suggestion).toHaveCount(0);
+  await expect(left.getByRole("status")).toHaveText("No results found.");
+  await query.fill("CSCE");
+  await expect(left.getByRole("status")).toHaveCount(0);
+  await suggestion.click();
+  await right.getByRole("button", { name: "Courses", exact: true }).click();
+  await right.getByRole("textbox").fill("MATH");
+  await right.getByRole("button", { name: /MATH 1200/ }).click();
+  await expect(left.getByText(/8 students · GPA 3\.13/)).toBeVisible();
+  await expect(right.getByText(/2 students · GPA 2\.00/)).toBeVisible();
+  for (const [side, name] of [[left, "Ada"], [right, "Nora"]]) {
+    await side.getByRole("button", { name: "Professors", exact: true }).click();
+    await expect(side.getByText("No comparison loaded")).toBeVisible();
+    await side.getByRole("textbox").fill(name);
+    await side.getByRole("button", { name: new RegExp("Fixture, " + name) }).click();
+  }
+  await expect(left.getByText(/6 students · GPA 3\.17/)).toBeVisible();
+  await expect(right.getByText(/4 students · GPA 2\.50/)).toBeVisible();
+});
