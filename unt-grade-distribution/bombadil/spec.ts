@@ -110,6 +110,7 @@ const search = extract(({ document }) =>
     const options = Array.from(list?.querySelectorAll('[role="option"]') ?? []);
     return {
       expanded: input.getAttribute("aria-expanded") === "true",
+      focused: document.activeElement === input,
       active: input.getAttribute("aria-activedescendant"),
       selected: options.filter(option => option.getAttribute("aria-selected") === "true").map(option => option.id),
       labels: options.map(option => option.textContent.trim()),
@@ -117,8 +118,8 @@ const search = extract(({ document }) =>
   })
 );
 
-export const searchSelection = always(() => search.current.every(({ expanded, active, selected, labels }) =>
-  expanded === (labels.length > 0) && labels.every(Boolean) && new Set(labels).size === labels.length &&
+export const searchSelection = always(() => search.current.every(({ expanded, focused, active, selected, labels }) =>
+  (!expanded || focused) && expanded === (labels.length > 0) && labels.every(Boolean) && new Set(labels).size === labels.length &&
   (active === null ? selected.length === 0 : selected.length === 1 && selected[0] === active)
 ));
 

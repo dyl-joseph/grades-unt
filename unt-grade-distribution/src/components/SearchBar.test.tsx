@@ -223,4 +223,22 @@ test("changing the query cannot select suggestions from the previous query", asy
   assert.equal(keyboardLogBody.rawQuery, "CSCE 1030");
   assert.equal(keyboardLogBody.coursePrefix, "CSCE");
   assert.equal(searchLogStatuses[3], 204);
+
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  await act(async () => {
+    input().focus();
+    changeQuery("PRINCIPLES");
+  });
+  assert.equal(input().getAttribute("aria-busy"), "true");
+  await act(async () => {
+    input().dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  });
+  await act(async () => t.mock.timers.tick(300));
+  assert.equal(input().getAttribute("aria-busy"), "false");
+  assert.equal(input().getAttribute("aria-expanded"), "false", "late results must stay dismissed");
+  assert.notEqual(document.activeElement, input());
+  await act(async () => input().focus());
+  assert.equal(input().getAttribute("aria-expanded"), "true");
+  await act(async () => input().blur());
+  assert.equal(input().getAttribute("aria-expanded"), "false", "leaving the field dismisses results");
 });

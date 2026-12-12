@@ -62,6 +62,39 @@ test("@search recovers when the manifest becomes available", async ({ page }) =>
   await expect(page.getByRole("heading", { name: /Verification Algebra/ })).toBeVisible();
 });
 
+test("@search keeps late results dismissed until the user returns", async ({ page }) => {
+  const gate = Promise.withResolvers();
+  await page.route("**/encrypted/manifest.json", async route => {
+    await gate.promise;
+    await route.continue();
+  });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const search = page.getByRole("combobox");
+  const option = page.getByRole("option", { name: /CSCE 1100/ });
+  try {
+    await expect(page.getByRole("button", { name: /^Switch to/ })).toBeVisible();
+    await search.fill("CSCE");
+    await expect(search).toHaveAttribute("aria-busy", "true");
+    await search.press("Escape");
+    await expect(search).not.toBeFocused();
+  } finally {
+    gate.resolve();
+  }
+  await expect(search).toHaveAttribute("aria-busy", "false");
+  await expect(option).toHaveCount(0);
+  await search.focus();
+  await expect(option).toBeVisible();
+  await search.press("Tab");
+  await expect(option).toHaveCount(0);
+  await search.click();
+  await expect(option).toBeVisible();
+  await page.getByRole("heading", { name: "Grade Explorer" }).click();
+  await expect(option).toHaveCount(0);
+  await search.click();
+  await option.click();
+  await expect(page.getByRole("heading", { name: courseHeading })).toBeVisible();
+});
+
 test("@grades recovers from missing courses and instructors", async ({ page }) => {
   await page.goto("/course/CSCE/9999");
   await expect(page.getByText("Course not found")).toBeVisible();
