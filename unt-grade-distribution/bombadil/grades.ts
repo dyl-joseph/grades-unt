@@ -9,6 +9,7 @@ const studio = "ART 1400 — Verification Studio";
 function count(n: number, label: string) {
   return `${n} ${label}${n === 1 ? "" : "s"}`;
 }
+
 const spring = "4.5/5 overall 6.0/7 challenge 3 responses";
 const fall = "3.5/5 overall 1 response";
 const evaluations = new Map([
@@ -39,7 +40,7 @@ function totals(rows: typeof sections) {
   return { students, gpa: letters ? (points / letters).toFixed(2) : "N/A" };
 }
 
-const detail = extract(({ document }) => {
+const detail = extract(({ document, window }) => {
   const heading = document.querySelector("main h1");
   const distribution = Array.from(document.querySelectorAll("main h2"))
     .find(h => h.textContent === "Grade Distribution")?.nextElementSibling;
@@ -51,6 +52,7 @@ const detail = extract(({ document }) => {
     element?.querySelectorAll(".spot-rating > span") ?? [], span => span.textContent.trim()
   ).join(" ");
   return {
+    path: window.location.pathname,
     title: heading?.textContent ?? "",
     overall: heading?.parentElement?.querySelector(".gpa-value")?.textContent ?? "",
     spot: spot(heading?.parentElement),
@@ -59,15 +61,43 @@ const detail = extract(({ document }) => {
     distributionGpa: distribution?.querySelector(".gpa-value")?.textContent ?? "",
     distributionCount: distribution?.textContent.match(/(\d+) sections?/)?.[1] ?? "",
     summary: selected("-summary-semesters"),
+    filters: Array.from(document.querySelectorAll("main fieldset"), fieldset =>
+      Array.from(fieldset.querySelectorAll("label"), label => label.textContent.trim())
+    ),
     cards: Array.from(document.querySelectorAll("main .section-card"), card => ({
       id: card.textContent.match(/Section (\d+)/)?.[1] ?? "",
       term: card.querySelector(".semester-label")?.textContent ?? "",
       spot: spot(card),
       instructor: card.querySelector("a")?.textContent ?? "",
+      link: card.querySelector("a")?.getAttribute("href") ?? "",
       students: Array.from(card.children).find(child => /^\d+ students?$/.test(child.textContent))?.textContent ?? "",
       gpa: card.querySelector(".gpa-value")?.textContent ?? "",
     })),
   };
+});
+
+function instructorPath(name: string) {
+  return "/instructor/" + encodeURIComponent(name.split(" ").reverse().join(","));
+}
+
+export const correctGradePage = always(() => {
+  const { path, title, distributionGpa, cards } = detail.current;
+  if (!distributionGpa && !cards.length) return true;
+  const rows = grades.get(title);
+  if (!rows) return false;
+  return path === (rows[0].course === title
+    ? "/course/" + title.split(" — ")[0].replace(" ", "/")
+    : instructorPath(title));
+});
+
+export const semesterChoices = always(() => {
+  const { title, filters } = detail.current;
+  const rows = grades.get(title);
+  if (!rows) return true;
+  const terms = new Set(rows.map(row => row.term));
+  return filters.length === 2 && filters.every(([all, ...options]) =>
+    all === "All semesters" && options.length === terms.size && [...terms].every(term => options.includes(term))
+  );
 });
 
 export const studentEvaluations = always(() => {
@@ -103,6 +133,7 @@ export const sectionsMatchSelection = always(() => {
   return !rows || (cards.length === rows.length && rows.every(row => {
     const card = cards.find(card => card.id === row.id);
     return card?.term === row.term && card.instructor === row.instructor.split(" ").reverse().join(", ") &&
+      card.link === instructorPath(row.instructor) &&
       card.students === count(row.students, "student") && card.gpa === totals([row]).gpa;
   }));
 });

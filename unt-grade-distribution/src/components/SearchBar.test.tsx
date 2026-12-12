@@ -241,4 +241,16 @@ test("changing the query cannot select suggestions from the previous query", asy
   assert.equal(input().getAttribute("aria-expanded"), "true");
   await act(async () => input().blur());
   assert.equal(input().getAttribute("aria-expanded"), "false", "leaving the field dismisses results");
+
+  await act(async () => input().focus());
+  for (const query of ["ACCT 2011", "missing"]) {
+    await act(async () => changeQuery(query));
+    await act(async () => t.mock.timers.tick(300));
+    assert.match(document.querySelector('[role="status"]')?.textContent ?? "", /No matching courses/);
+  }
+  await act(async () => changeQuery("ACCT 2011"));
+  await act(async () => {
+    input().dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  });
+  assert.equal(pushes.at(-1), "/search?query=ACCT%202011", "use the current cached query on Enter");
 });

@@ -20,8 +20,9 @@ if (existsSync("src/app/encrypted-demo/page.tsx")) {
 }
 
 test("@bombadil every page has a starting URL", () => {
-  const pages = globSync("**/page.tsx", { cwd: "src/app" });
-  const covered = new Set(starts.map(([, dir]) => dir ? `${dir}/page.tsx` : "page.tsx"));
+  const pages = globSync("**/page.{tsx,ts,jsx,js}", { cwd: "src/app" })
+    .map(file => file.replace(/(?:^|\/)page\.[^.]+$/, ""));
+  const covered = new Set(starts.map(([, dir]) => dir));
   expect([...covered].sort()).toEqual(pages.sort());
 });
 

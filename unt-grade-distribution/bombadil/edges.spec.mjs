@@ -129,6 +129,34 @@ test("@search follows an instructor correction and omits the name from search lo
   await expect(page.getByRole("heading", { name: "Nora Fixture" })).toBeVisible();
 });
 
+test("@search submits the visible query when a cached miss returns immediately", async ({ page }) => {
+  await page.route("https://chromedino.com/**", route => route.abort());
+  await page.goto("/");
+  const search = page.getByRole("combobox");
+  for (const query of ["CSCE 1101", "missing", "CSCE 1101"]) {
+    await search.fill(query);
+    await expect(page.getByText(/No matching courses/)).toBeVisible();
+  }
+  await search.press("Enter");
+  await expect(page).toHaveURL(url => url.pathname === "/search" && url.searchParams.get("query") === "CSCE 1101");
+  await expect(page.getByRole("link", { name: /CSCE 1100/ })).toBeVisible();
+});
+
+test("@search handles blank, repeated and long query parameters", async ({ page }) => {
+  await page.route("https://chromedino.com/**", route => route.abort());
+  await page.goto("/search");
+  await expect(page.getByText("Nothing matched “that search”")).toBeVisible();
+  await expect(page.getByText("Did you mean?")).toHaveCount(0);
+  await page.goto("/search?query=CSCE%201101&query=MATH%201200");
+  await expect(page.getByText("Nothing matched “CSCE 1101”")).toBeVisible();
+  const query = "x".repeat(160);
+  await page.goto(`/search?query=${query}`);
+  await expect(page.getByText(`Nothing matched “${query}”`)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  await page.getByRole("link", { name: "Back to search" }).click();
+  await expect(page.getByRole("heading", { name: "Grade Explorer" })).toBeVisible();
+});
+
 test("@grades recovers from missing courses and instructors", async ({ page }) => {
   await page.goto("/course/CSCE/9999");
   await expect(page.getByText("Course not found")).toBeVisible();

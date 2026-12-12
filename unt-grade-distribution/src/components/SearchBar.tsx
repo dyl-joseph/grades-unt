@@ -71,8 +71,8 @@ export default function SearchBar({ compact = false }: { compact?: boolean }) {
     }
   }, [query, normalizeQuery, normalizedDebouncedQuery]);
 
-  const hasQuery = debouncedQuery.length >= MIN_QUERY_LENGTH;
-  const showCoursesFirst = /\d/.test(normalizedDebouncedQuery);
+  const hasQuery = query.trim().length >= MIN_QUERY_LENGTH;
+  const showCoursesFirst = /\d/.test(query);
 
   useEffect(() => {
     const normalized = normalizeQuery(debouncedQuery);
@@ -159,7 +159,7 @@ export default function SearchBar({ compact = false }: { compact?: boolean }) {
     if (e.key === "Enter" && isOpen && !loading && !error && items.length === 0 && hasQuery) {
       e.preventDefault();
       setIsOpen(false);
-      router.push(`/search?query=${encodeURIComponent(debouncedQuery.trim())}`);
+      router.push(`/search?query=${encodeURIComponent(query.trim())}`);
       return;
     }
     if (!isOpen || items.length === 0) return;
@@ -205,7 +205,7 @@ export default function SearchBar({ compact = false }: { compact?: boolean }) {
           aria-activedescendant={isOpen && highlightIdx >= 0 ? `${listId}-${highlightIdx}` : undefined}
           value={query}
           onChange={(e) => updateQuery(e.target.value)}
-          onFocus={() => setIsOpen(query.trim().length >= MIN_QUERY_LENGTH)}
+          onFocus={() => setIsOpen(hasQuery)}
           onBlur={() => {
             setIsOpen(false);
             setHighlightIdx(-1);

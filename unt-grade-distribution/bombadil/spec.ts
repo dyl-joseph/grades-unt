@@ -22,6 +22,9 @@ const suggestions = clicks.filter(action => {
 const keyboard = actions(() => [38, 40, 13, 27].map(code => ({ PressKey: { code } })))
   .when(extract(({ document }) => !!document.querySelector('[role="combobox"]:focus[aria-expanded="true"]')));
 
+const noResults = actions(() => [13, 27].map(code => ({ PressKey: { code } })))
+  .when(extract(({ document }) => !!document.querySelector('.course-search:focus-within [role="status"]')));
+
 const controls = clicks.filter(action => {
   if (typeof action === "string" || !("Click" in action)) return false;
   const target = action.Click.fingerprint;
@@ -54,6 +57,7 @@ const openingClick = clicks.filter(action => {
 const randomActions = weighted([
   [5, controls],
   [4, keyboard],
+  [4, noResults],
   [1, "Wait"],
   [4, defaultActions],
   [6, queries],
