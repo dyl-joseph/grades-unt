@@ -8,7 +8,7 @@ const emptySearch = extract(({ document }) =>
   document.querySelector<HTMLInputElement>('input[type="text"]:focus')?.value === ""
 );
 const queries = actions(() =>
-  ["CSCE1100", "MATH1200", "Fixture", "Nora Fixture", "Fixture, Ada", "CSCE 1101", "missing"].map(
+  ["CSCE1100", "MATH1200", "MUSI1300", "Studio", "Lee Example", "Fixture", "Nora Fixture", "Fixture, Ada", "CSCE 1101", "missing"].map(
     (Regexp) => ({ TypeText: { text: { Regexp } } })
   )
 ).when(emptySearch);
@@ -16,7 +16,7 @@ const queries = actions(() =>
 const suggestions = clicks.filter(action => {
   if (typeof action === "string" || !("Click" in action)) return false;
   const target = action.Click.fingerprint;
-  return target.role === "option" || /CSCE|MATH|Fixture/.test(target.textContent ?? "");
+  return target.role === "option" || /CSCE|MATH|MUSI|ART 1400|Fixture|Example/.test(target.textContent ?? "");
 });
 
 const keyboard = actions(() => [38, 40, 13, 27].map(code => ({ PressKey: { code } })))
@@ -31,7 +31,8 @@ const controls = clicks.filter(action => {
 
 const start = extract(({ window, document }) => ({
   path: window.location.pathname,
-  scrolled: window.scrollY > 0,
+  focused: !!document.querySelector("input:focus"),
+  searching: !!document.querySelector('input:focus[aria-busy="true"]'),
   ready: !!document.querySelector("main h1") && !!document.querySelector('nav button[aria-label^="Switch to"]'),
 }));
 
@@ -50,7 +51,6 @@ const openingClick = clicks.filter(action => {
   return label.startsWith("Switch to");
 });
 
-const exploring = () => start.current.scrolled || (lastAction.current !== null && lastAction.current !== "Wait");
 const randomActions = weighted([
   [5, controls],
   [4, keyboard],
@@ -61,9 +61,9 @@ const randomActions = weighted([
 ]);
 
 export const explore = weighted([
-  [1, randomActions.when(exploring)],
-  [10, openingClick.when(() => !exploring())],
-  [1, actions(() => ["Wait"]).when(() => !exploring())],
+  [1, randomActions.when(() => start.current.ready)],
+  [10, openingClick.when(() => !start.current.focused && (lastAction.current === null || lastAction.current === "Wait"))],
+  [10, actions(() => ["Wait"]).when(() => !start.current.ready || start.current.searching)],
 ]);
 
 const page = extract(({ document }) => ({

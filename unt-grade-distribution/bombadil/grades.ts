@@ -3,14 +3,26 @@ import { extract } from "@antithesishq/bombadil/browser";
 
 const algorithms = "CSCE 1100 — Verification Algorithms";
 const algebra = "MATH 1200 — Verification Algebra";
+const ensemble = "MUSI 1300 — Verification Ensemble";
+const studio = "ART 1400 — Verification Studio";
 
 function count(n: number, label: string) {
   return `${n} ${label}${n === 1 ? "" : "s"}`;
 }
+const spring = "4.5/5 overall 6.0/7 challenge 3 responses";
+const fall = "3.5/5 overall 1 response";
+const evaluations = new Map([
+  [algorithms, "4.3/5 overall 6.0/7 challenge 4 responses"],
+  ["Ada Fixture", spring],
+  ["Nora Fixture", fall],
+]);
+
 const sections = [
-  { id: "001", course: algorithms, instructor: "Ada Fixture", term: "Spring 2026", students: 4, points: 15 },
-  { id: "002", course: algorithms, instructor: "Nora Fixture", term: "Fall 2025", students: 4, points: 10 },
-  { id: "003", course: algebra, instructor: "Ada Fixture", term: "Fall 2025", students: 2, points: 4 },
+  { id: "001", course: algorithms, instructor: "Ada Fixture", term: "Spring 2026", students: 4, letters: 4, points: 15, spot: spring },
+  { id: "002", course: algorithms, instructor: "Nora Fixture", term: "Fall 2025", students: 4, letters: 4, points: 10, spot: fall },
+  { id: "003", course: algebra, instructor: "Ada Fixture", term: "Fall 2025", students: 2, letters: 2, points: 4 },
+  { id: "004", course: ensemble, instructor: "Lee Example", term: "Summer 2025", students: 4, letters: 0, points: 0 },
+  { id: "005", course: studio, instructor: "Lee Example", term: "Spring 2026", students: 1, letters: 1, points: 1 },
 ];
 
 const grades = new Map<string, typeof sections>();
@@ -22,8 +34,9 @@ for (const row of sections) {
 
 function totals(rows: typeof sections) {
   const students = rows.reduce((sum, row) => sum + row.students, 0);
+  const letters = rows.reduce((sum, row) => sum + row.letters, 0);
   const points = rows.reduce((sum, row) => sum + row.points, 0);
-  return { students, gpa: students ? (points / students).toFixed(2) : "N/A" };
+  return { students, gpa: letters ? (points / letters).toFixed(2) : "N/A" };
 }
 
 const detail = extract(({ document }) => {
@@ -34,9 +47,13 @@ const detail = extract(({ document }) => {
     document.querySelectorAll<HTMLInputElement>(`fieldset[id$="${suffix}"] input:checked`),
     input => input.closest("label")?.textContent.trim() ?? ""
   ).filter(label => label !== "All semesters");
+  const spot = (element: Element | null | undefined) => Array.from(
+    element?.querySelectorAll(".spot-rating > span") ?? [], span => span.textContent.trim()
+  ).join(" ");
   return {
     title: heading?.textContent ?? "",
     overall: heading?.parentElement?.querySelector(".gpa-value")?.textContent ?? "",
+    spot: spot(heading?.parentElement),
     counts: Array.from(heading?.parentElement?.querySelectorAll("span") ?? [], span => span.textContent),
     distribution: selected("-distribution-semester"),
     distributionGpa: distribution?.querySelector(".gpa-value")?.textContent ?? "",
@@ -45,11 +62,23 @@ const detail = extract(({ document }) => {
     cards: Array.from(document.querySelectorAll("main .section-card"), card => ({
       id: card.textContent.match(/Section (\d+)/)?.[1] ?? "",
       term: card.querySelector(".semester-label")?.textContent ?? "",
+      spot: spot(card),
       instructor: card.querySelector("a")?.textContent ?? "",
       students: Array.from(card.children).find(child => /^\d+ students?$/.test(child.textContent))?.textContent ?? "",
       gpa: card.querySelector(".gpa-value")?.textContent ?? "",
     })),
   };
+});
+
+export const studentEvaluations = always(() => {
+  const { title, spot, cards } = detail.current;
+  const rows = grades.get(title);
+  if (!rows) return true;
+  const expected = evaluations.get(title);
+  return spot === (expected ? `Student evaluations ${expected}` : "") && cards.every(card => {
+    const rating = rows.find(row => row.id === card.id)?.spot;
+    return card.spot === (rating ? `Evals ${rating}` : "");
+  });
 });
 
 export const overallGpa = always(() => {
@@ -95,7 +124,8 @@ export const savedGrades = always(() => {
   if (!cards.length) return true;
   const titles = new Set(cards.map(card => card.title));
   const rows = sections.filter(row => titles.has(row.course));
-  return titles.size === cards.length && totals(rows).gpa === combined && cards.every(card => {
+  const combinedGpa = totals(rows).gpa;
+  return titles.size === cards.length && (combinedGpa === "N/A" ? "" : combinedGpa) === combined && cards.every(card => {
     const course = rows.filter(row => row.course === card.title);
     const { students, gpa } = totals(course);
     return course.length > 0 && card.gpa === gpa && card.counts.includes(count(course.length, "section")) &&

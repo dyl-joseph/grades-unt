@@ -6,7 +6,7 @@ const courseHeading = "CSCE 1100 — Verification Algorithms";
 
 test.beforeEach(async ({ request }) => {
   const manifest = JSON.parse(await readFile("public/encrypted/manifest.json", "utf8"));
-  expect(manifest).toHaveLength(2);
+  expect(manifest.map(({ preview }) => preview.prefix).sort()).toEqual(["ART", "CSCE", "MATH", "MUSI"]);
   const served = await request.get("/encrypted/manifest.json");
   expect(served.ok()).toBe(true);
   expect(await served.json()).toEqual(manifest);
@@ -132,7 +132,17 @@ test("@mcp lists tools and reads course and instructor grades over HTTP", async 
   expect(search.structuredContent.courses[0].path).toBe(coursePath);
   const grades = await rpc("tools/call", { name: "get_course_grades", arguments: { prefix: "CSCE", number: "1100", limit: 1 } });
   expect(grades.structuredContent).toMatchObject({ totalGrades: 8, totalSections: 2, nextOffset: 1, gpa: 3.13, aggregateGrades: { A: 3, B: 3, C: 2 } });
-  expect(grades.structuredContent.sections).toHaveLength(1);
+  expect(grades.structuredContent.sections).toMatchObject([
+    { sectionNumber: "001", spot: { rating: 4.5, cei: 6, responses: 3 } },
+  ]);
+  const next = await rpc("tools/call", { name: "get_course_grades", arguments: { prefix: "CSCE", number: "1100", offset: grades.structuredContent.nextOffset, limit: 1 } });
+  expect(next.structuredContent).toMatchObject({
+    nextOffset: null, sections: [{ sectionNumber: "002", spot: { rating: 3.5, cei: null, responses: 1 } }],
+  });
+  const ensemble = await rpc("tools/call", { name: "get_course_grades", arguments: { prefix: "MUSI", number: "1300" } });
+  expect(ensemble.structuredContent).toMatchObject({
+    totalGrades: 4, gpa: null, aggregateGrades: { P: 1, NP: 1, W: 1, I: 1 },
+  });
   const instructor = await rpc("tools/call", { name: "get_instructor_courses", arguments: { firstName: "Ada", lastName: "Fixture" } });
   expect(instructor.structuredContent.courses.map(course => course.path).sort()).toEqual([coursePath, "/course/MATH/1200"]);
 });
@@ -193,8 +203,20 @@ test("@demo decrypts the fixture with the local passphrase", async ({ page }) =>
   const manifest = page.waitForResponse(response => response.url().endsWith("/encrypted/manifest.json"));
   await page.goto("/encrypted-demo");
   await manifest;
-  await page.getByLabel("Passphrase").fill("verify-local");
+  const decrypt = page.getByRole("button", { name: "Search & Decrypt" });
+  const error = page.locator('main [role="alert"]');
+  await decrypt.click();
+  await expect(error).toHaveText("enter a query");
+  await page.getByLabel("Search token").fill("missing");
+  await decrypt.click();
+  await expect(error).toHaveText("no match");
   await page.getByLabel("Search token").fill("CSCE");
-  await page.getByRole("button", { name: "Search & Decrypt" }).click();
+  await page.getByLabel("Passphrase").fill("wrong-key");
+  await decrypt.click();
+  await expect(error).toContainText(/decrypt|OperationError/i);
+  await expect(page.locator("pre")).toHaveCount(0);
+  await page.getByLabel("Passphrase").fill("verify-local");
+  await decrypt.click();
   await expect(page.locator("pre")).toContainText("Verification Algorithms");
+  await expect(error).toHaveCount(0);
 });

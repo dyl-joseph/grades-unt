@@ -2,9 +2,11 @@ export function inspectLayout({ document, window }: { document: Document; window
   const root = document.documentElement;
   const blocked: string[] = [];
   const clipped: string[] = [];
-  const overflow = Math.max(0, root.scrollWidth - root.clientWidth);
+  const transitioning = root.matches(":active-view-transition");
+  const content = transitioning && document.body ? document.body : root;
+  const overflow = Math.max(0, content.scrollWidth - root.clientWidth);
   const result = { overflow, blocked, clipped };
-  if (root.matches(":active-view-transition")) return result;
+  if (transitioning) return result;
 
   const controls = "a[href], button, input, select, textarea, [role=button]";
   const popup = "[role=listbox], .search-feedback, .compare-page .absolute.overflow-auto";

@@ -78,6 +78,51 @@ test("@grades restores individual semesters and all sections independently", asy
   await expect(distribution.getByRole("checkbox", { name: "Spring 2026" })).not.toBeChecked();
 });
 
+test("@grades weights student evaluations by responses and omits unavailable ratings", async ({ page }) => {
+  await page.goto(course);
+  const rating = page.locator("main h1").locator("..").locator(".spot-rating");
+  await expect(rating.locator(":scope > span")).toHaveText([
+    "Student evaluations", "4.3/5 overall", "6.0/7 challenge", "4 responses",
+  ]);
+  const fall = page.locator(".section-card").filter({ hasText: "Section 002" });
+  await expect(fall.locator(".spot-rating > span")).toHaveText(["Evals", "3.5/5 overall", "1 response"]);
+  await page.locator("#course-summary-semesters").getByRole("checkbox", { name: "Fall 2025" }).uncheck();
+  await expect(fall).toHaveCount(0);
+  await expect(rating).toContainText("4 responses");
+  await page.getByRole("link", { name: "Fixture, Ada" }).click();
+  await expect(rating.locator(":scope > span")).toHaveText([
+    "Student evaluations", "4.5/5 overall", "6.0/7 challenge", "3 responses",
+  ]);
+  await page.getByRole("link", { name: "MATH 1200" }).click();
+  await expect(page.getByRole("heading", { name: /Verification Algebra/ })).toBeVisible();
+  await expect(page.locator(".spot-rating")).toHaveCount(0);
+});
+
+test("@grades counts non-letter enrollments without treating them as failing grades", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("combobox").fill("Ensemble");
+  await page.getByRole("option", { name: /MUSI 1300/ }).click();
+  await expect(page.getByText("4 total students")).toBeVisible();
+  const overview = page.locator("main h1").locator("..");
+  await expect(overview.getByLabel("Average GPA: N/A")).toBeVisible();
+  await page.getByRole("button", { name: "Save bookmark" }).click();
+  await page.getByRole("link", { name: "Saved courses with 1 item", exact: true }).click();
+  await expect(page.getByText("1 section", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Average GPA: N/A")).toBeVisible();
+  await expect(page.getByText(/Combined GPA/)).toHaveCount(0);
+  await page.getByRole("link", { name: /MUSI 1300/ }).click();
+  await page.getByRole("link", { name: "Example, Lee" }).click();
+  await expect(overview.getByLabel("Average GPA: 1.00")).toBeVisible();
+  await page.getByRole("link", { name: "ART 1400" }).click();
+  await expect(page.getByText("1 total student", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Save bookmark" }).click();
+  await page.getByRole("link", { name: "Saved courses with 2 items" }).click();
+  await expect(page.getByText(/Combined GPA/)).toContainText("1.00");
+  await page.getByRole("link", { name: /MUSI 1300/ }).click();
+  await page.getByRole("link", { name: "Compare", exact: true }).click();
+  await expect(page.getByText("1 section · 4 students · GPA N/A")).toBeVisible();
+});
+
 test("@saved opens a bookmarked course and shares an instructor link", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto(course);
