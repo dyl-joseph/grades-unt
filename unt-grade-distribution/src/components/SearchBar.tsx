@@ -185,7 +185,7 @@ export default function SearchBar({ compact = false }: { compact?: boolean }) {
       setHighlightIdx((prev) => (prev + 1) % items.length);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setHighlightIdx((prev) => (prev - 1 + items.length) % items.length);
+      setHighlightIdx((prev) => prev <= 0 ? items.length - 1 : prev - 1);
     } else if (e.key === "Enter") {
       e.preventDefault();
       const targetIdx = highlightIdx >= 0 ? highlightIdx : 0;
