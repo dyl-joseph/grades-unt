@@ -23,7 +23,9 @@ Send UTF-8 JSON of at most 32 KiB to MCP or 4 KiB to search logging. Both routes
 - [store.rs](unt-grade-distribution/rust/src/store.rs) shares concurrent reads of the same blob and key fingerprint. It caches successful courses with a 16 MiB weight budget per store. The budget covers estimated course sizes. It excludes the catalog, in-flight work, allocator overhead and Next itself.
 - [course.rs](unt-grade-distribution/rust/src/course.rs) authenticates and decrypts the blob, filters sections, sorts semesters and computes totals before slicing a page. File reads and key derivation run on up to four blocking workers outside Node's I/O pool.
 
-Warm pages skip the queue. Distinct cold reads wait for a worker before opening files or allocating decryption buffers. Requests for the same course and key share the pending read. Redis quotas still apply to every HTTP request. A new deployment starts with an empty cache.
+Warm pages skip the queue. A cold read waits for a worker before opening files or allocating decryption buffers. Requests for the same course and key share that work. Each store admits up to 4,096 cold callers, including those waiting for a shared result. If the store is full or a read takes over 30 seconds, the MCP tool asks the caller to retry. A worker already decrypting a file keeps its slot until it finishes.
+
+Redis quotas still apply to every HTTP request. A new deployment starts with an empty cache. The [load test](unt-grade-distribution/integration/api-load.md) covers both warm and cold reads.
 
 ## Inspect the import graph
 
