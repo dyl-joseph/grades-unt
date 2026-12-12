@@ -10,6 +10,7 @@ const script = path.join(repoRoot, "scripts", "ci-local.sh");
 const expectedDryRun = [
   "+ node --test scripts/ci-local.test.js scripts/github-ci.test.js",
   "+ npm --prefix unt-grade-distribution run lint -- --max-warnings 0",
+  "+ npm --prefix unt-grade-distribution run test:rust",
   "+ npm --prefix unt-grade-distribution test",
   "+ npm --prefix unt-grade-distribution run build",
 ].join("\n") + "\n";

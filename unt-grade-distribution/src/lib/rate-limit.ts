@@ -1,62 +1,22 @@
 import { createHash } from "node:crypto";
-import { isIP } from "node:net";
+import { limitGroup as classifyPath, normalizeClientIp, rateLimitResult, type LimitGroup, type LimitResult } from "@unt-grades/api";
 import { NO_STORE_HEADERS } from "./no-store";
+import { assertRedisUrl, quotas, redisCredentials, type Environment } from "./rate-limit-config";
+import { readBoundedText } from "./request-body";
 
-type Environment = Record<string, string | undefined>;
-type LimitGroup = "manifest" | "data" | "mcp" | "log";
 export type Bucket = { key: string; limit: number; windowMs: number };
-type LimitResult = { allowed: boolean; remaining: number; retryAfter: number };
 export interface LimitStore { consume(buckets: Bucket[]): Promise<LimitResult> }
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
-const DEFAULTS: Record<LimitGroup, [number, number]> = {
-  manifest: [120, 1_200],
-  data: [600, 6_000],
-  mcp: [60, 600],
-  log: [60, 600],
-};
 
 export function limitGroup(pathname: string): LimitGroup | null {
-  // Next's filesystem router accepts percent-encoded aliases of public files.
-  // Match their canonical identity too; encoded paths also enter the proxy.
   try { pathname = decodeURIComponent(pathname); } catch { return null; }
-  if (pathname === "/encrypted/manifest.json") return "manifest";
-  if (pathname === "/encrypted" || pathname.startsWith("/encrypted/")) return "data";
-  if (pathname === "/api/mcp" || pathname === "/api/mcp/") return "mcp";
-  if (pathname === "/api/search-log" || pathname === "/api/search-log/") return "log";
-  return null;
-}
-
-function positiveInteger(value: string | undefined, fallback: number) {
-  if (value === undefined) return fallback;
-  const number = Number(value);
-  if (!Number.isSafeInteger(number) || number < 1) throw new Error("Invalid rate-limit configuration");
-  return number;
-}
-
-export function normalizeClientIp(value: string | null): string | null {
-  if (!value || value.includes("%") || !isIP(value)) return null;
-  if (isIP(value) === 4) return value;
-  const canonical = new URL(`http://[${value}]/`).hostname.slice(1, -1);
-  const [left, right = ""] = canonical.split("::");
-  const start = left ? left.split(":") : [];
-  const end = right ? right.split(":") : [];
-  const parts = [...start, ...Array(8 - start.length - end.length).fill("0"), ...end]
-    .map((part) => parseInt(part, 16));
-  if (parts.slice(0, 5).every((part) => part === 0) && parts[5] === 0xffff) {
-    return `${parts[6] >> 8}.${parts[6] & 255}.${parts[7] >> 8}.${parts[7] & 255}`;
-  }
-  return `${parts.slice(0, 4).map((part) => part.toString(16)).join(":")}::/64`;
+  return classifyPath(pathname);
 }
 
 export function clientIdentity(headers: Headers, env: Environment): string {
-  if (env.VERCEL === "1") {
-    const ip = normalizeClientIp(headers.get("x-vercel-forwarded-for"));
-    if (!ip) throw new Error("Trusted client IP is unavailable");
-    return ip;
-  }
-  const trustedHeader = env.RATE_LIMIT_TRUSTED_IP_HEADER?.trim().toLowerCase();
+  const trustedHeader = env.VERCEL === "1" ? "x-vercel-forwarded-for" : env.RATE_LIMIT_TRUSTED_IP_HEADER?.trim();
   if (trustedHeader) {
     const ip = normalizeClientIp(headers.get(trustedHeader));
     if (!ip) throw new Error("Trusted client IP is unavailable");
@@ -66,20 +26,15 @@ export function clientIdentity(headers: Headers, env: Environment): string {
   return "local-development";
 }
 
-function digest(value: string) {
-  return createHash("sha256").update(value).digest("hex");
-}
-
 export function requestBuckets(headers: Headers, group: LimitGroup, env: Environment): Bucket[] {
-  const ip = digest(clientIdentity(headers, env));
+  const ip = createHash("sha256").update(clientIdentity(headers, env)).digest("hex");
   const namespace = env.RATE_LIMIT_NAMESPACE?.trim() || "unt-grades";
   // One hash tag keeps this request's atomic operation in one Redis cluster slot.
   const prefix = `${namespace}:{${ip}}:${group}`;
-  const [minute, hour] = DEFAULTS[group];
-  const name = group.toUpperCase();
+  const { minute, hour } = quotas(group, env);
   return [
-    { key: `${prefix}:minute`, limit: positiveInteger(env[`RATE_LIMIT_${name}_PER_MINUTE`], minute), windowMs: MINUTE },
-    { key: `${prefix}:hour`, limit: positiveInteger(env[`RATE_LIMIT_${name}_PER_HOUR`], hour), windowMs: HOUR },
+    { key: `${prefix}:minute`, limit: minute, windowMs: MINUTE },
+    { key: `${prefix}:hour`, limit: hour, windowMs: HOUR },
   ];
 }
 
@@ -107,10 +62,11 @@ return {1, remaining, 0}
 
 export class RedisLimitStore implements LimitStore {
   constructor(private url: string, private token: string, private request: typeof fetch = fetch) {
-    if (new URL(url).protocol !== "https:") throw new Error("Rate-limit Redis REST URL must use HTTPS");
+    assertRedisUrl(url);
   }
 
   async consume(buckets: Bucket[]): Promise<LimitResult> {
+    const deadline = AbortSignal.timeout(2_000);
     const response = await this.request(this.url.replace(/\/$/, ""), {
       method: "POST",
       headers: { Authorization: `Bearer ${this.token}`, "Content-Type": "application/json" },
@@ -119,18 +75,14 @@ export class RedisLimitStore implements LimitStore {
         ...buckets.flatMap(({ limit, windowMs }) => [limit, windowMs]),
       ]),
       cache: "no-store",
-      signal: AbortSignal.timeout(2_000),
+      signal: deadline,
     });
-    if (!response.ok) throw new Error("Rate-limit store is unavailable");
-    const body: unknown = await response.json();
-    const values = body && typeof body === "object" && "result" in body ? body.result : null;
-    if (!Array.isArray(values) || values.length !== 3 || !values.every(Number.isSafeInteger) ||
-      ![0, 1].includes(values[0]) || values[1] < 0 || values[2] < 0 ||
-      (values[0] === 1 && (values[2] !== 0 || values[1] >= Math.min(...buckets.map(({ limit }) => limit)))) ||
-      (values[0] === 0 && (values[1] !== 0 || values[2] === 0))) {
-      throw new Error("Invalid rate-limit store response");
+    if (!response.ok) {
+      void response.body?.cancel().catch(() => undefined);
+      throw new Error("Rate-limit store is unavailable");
     }
-    return { allowed: values[0] === 1, remaining: values[1], retryAfter: values[0] === 1 ? 0 : Math.max(1, Math.ceil(values[2] / 1000)) };
+    const reply = await readBoundedText(response, 4096, deadline);
+    return rateLimitResult(reply, Math.min(...buckets.map(({ limit }) => limit)));
   }
 }
 
@@ -163,23 +115,9 @@ export class MemoryLimitStore implements LimitStore {
 
 const localStore = new MemoryLimitStore();
 function configuredStore(env: Environment): LimitStore {
-  const url = env.RATE_LIMIT_REDIS_REST_URL?.trim();
-  const token = env.RATE_LIMIT_REDIS_REST_TOKEN?.trim();
-  if (url && token) return new RedisLimitStore(url, token);
-  if (url || token || env.NODE_ENV === "production" || env.VERCEL === "1") {
-    throw new Error("Shared rate-limit store is not configured");
-  }
-  return localStore;
+  const redis = redisCredentials(env);
+  return redis ? new RedisLimitStore(redis.url, redis.token) : localStore;
 }
-
-export function assertVercelRateLimitConfiguration(env: Environment = process.env) {
-  if (env.VERCEL !== "1") return;
-  configuredStore(env);
-  const headers = new Headers({ "x-vercel-forwarded-for": "192.0.2.1" });
-  for (const group of Object.keys(DEFAULTS) as LimitGroup[]) requestBuckets(headers, group, env);
-}
-
-export { NO_STORE_HEADERS };
 
 export async function checkRequestLimit(
   request: Request,

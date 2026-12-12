@@ -6,12 +6,11 @@ import GradeChart from "@/components/GradeChart";
 import { useDebounce } from "@/hooks/useDebounce";
 import {
   fetchManifest,
-  fromInstructorSlug,
   loadCourseByCode,
   loadInstructorSections,
   searchManifest,
-  type SearchResult,
 } from "@/lib/encryptedData";
+import { fromInstructorSlug, type SearchResult } from "@/lib/manifest";
 
 type CompareType = "course" | "instructor";
 type CourseSuggestion = SearchResult["courses"][number];

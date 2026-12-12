@@ -1,0 +1,3 @@
+{
+  "buildCommand": "bash tools/vercel-build.sh"
+}

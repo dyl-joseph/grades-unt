@@ -53,7 +53,31 @@ jobs:
           REDIS_TEST_CONTAINER: ${{ job.services.redis.id }}
         run: npm --prefix unt-grade-distribution run test:redis
 
+      - name: Check the standalone API under concurrent requests
+        run: npm --prefix unt-grade-distribution run test:load
+
+  browser-api:
+    name: Build the Node addon for Ubuntu 24.04
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: unt-grade-distribution/package-lock.json
+      - run: npm ci --prefix unt-grade-distribution
+      - run: npm --prefix unt-grade-distribution run build:api
+      - uses: actions/upload-artifact@v7
+        with:
+          name: browser-api
+          path: unt-grade-distribution/node_modules/@unt-grades/api
+          if-no-files-found: error
+          retention-days: 1
+
   chromium-scroll:
+    needs: browser-api
     name: Scroll regression (${{ matrix.project }}, ${{ matrix.shard }})
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -73,9 +97,14 @@ jobs:
           cache: npm
           cache-dependency-path: unt-grade-distribution/package-lock.json
       - run: npm ci --prefix unt-grade-distribution
+      - uses: actions/download-artifact@v8
+        with:
+          name: browser-api
+          path: unt-grade-distribution/node_modules/@unt-grades/api
       - name: Run Chromium scroll shard
         env:
           SCROLL_BUILD_SKIP_TYPECHECK: "1"
+          SCROLL_PREBUILT_API: "1"
           SCROLL_INSTALL_BROWSER: chromium
           SCROLL_PROJECT: ${{ matrix.project }}
           SCROLL_SHARD: ${{ matrix.shard }}
@@ -87,6 +116,7 @@ jobs:
           path: unt-grade-distribution/test-results
 
   firefox-scroll:
+    needs: browser-api
     name: Scroll regression (firefox)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -98,9 +128,14 @@ jobs:
           cache: npm
           cache-dependency-path: unt-grade-distribution/package-lock.json
       - run: npm ci --prefix unt-grade-distribution
+      - uses: actions/download-artifact@v8
+        with:
+          name: browser-api
+          path: unt-grade-distribution/node_modules/@unt-grades/api
       - name: Run scroll regression project
         env:
           SCROLL_BUILD_SKIP_TYPECHECK: "1"
+          SCROLL_PREBUILT_API: "1"
           SCROLL_INSTALL_BROWSER: firefox
         run: npm --prefix unt-grade-distribution run test:e2e -- --project=firefox --workers=2
       - uses: actions/upload-artifact@v7
@@ -110,6 +145,7 @@ jobs:
           path: unt-grade-distribution/test-results
 
   browser-scroll:
+    needs: browser-api
     name: Scroll regression (webkit)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -125,9 +161,14 @@ jobs:
           cache: npm
           cache-dependency-path: unt-grade-distribution/package-lock.json
       - run: npm ci --prefix unt-grade-distribution
+      - uses: actions/download-artifact@v8
+        with:
+          name: browser-api
+          path: unt-grade-distribution/node_modules/@unt-grades/api
       - name: Run scroll regression project
         env:
           SCROLL_BUILD_SKIP_TYPECHECK: "1"
+          SCROLL_PREBUILT_API: "1"
         run: npm --prefix unt-grade-distribution run test:e2e -- --project=webkit --workers=2
       - uses: actions/upload-artifact@v7
         if: failure()

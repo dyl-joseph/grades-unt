@@ -30,3 +30,7 @@ The next `npm run encrypt` merges `prisma/data/spot/*.csv` into matching section
 ## Key
 
 Pages decrypt with `NEXT_PUBLIC_DATA_KEY`, which must equal the `MASTER_PASSPHRASE` used to encrypt. That key ships to every browser, so the encryption only resists scraping; it is not secrecy. To rotate the key, re-encrypt with a new passphrase and replace `public/encrypted/`.
+
+## Server reader limits
+
+The Rust reader accepts the format produced by `npm run encrypt`. The maximum sizes are 8 MiB for the manifest, 1 MiB for each ciphertext including its authentication tag, and 4 KiB for each metadata file. Use a 12-byte IV and 16-byte salt. The reader accepts 1 to 1,000,000 PBKDF2 iterations. The encryptor defaults to 200,000. The small counts in test fixtures are for isolated tests only.

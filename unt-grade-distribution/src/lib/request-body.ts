@@ -4,29 +4,32 @@ export class RequestBodyError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
 }
 
-export async function readBoundedJson(request: Request, maxBytes: number): Promise<unknown> {
+export async function readBoundedText(request: Request | Response, maxBytes: number, deadline = AbortSignal.timeout(5_000)) {
   const declared = Number(request.headers.get("content-length"));
-  if (Number.isFinite(declared) && declared > maxBytes) throw new RequestBodyError("Request body is too large", 413);
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    void request.body?.cancel().catch(() => undefined);
+    throw new RequestBodyError("Request body is too large", 413);
+  }
   const reader = request.body?.getReader();
   if (!reader) throw new RequestBodyError("Invalid JSON body", 400);
-  const deadline = AbortSignal.timeout(5_000);
   const cancelRead = () => { void reader.cancel().catch(() => undefined); };
+  if (deadline.aborted) {
+    cancelRead();
+    throw new RequestBodyError("Request body timed out", 408);
+  }
   deadline.addEventListener("abort", cancelRead, { once: true });
   try {
-    const chunks: Uint8Array[] = [];
+    const buffer = new Uint8Array(maxBytes);
     let bytes = 0;
     while (true) {
       const { value, done } = await reader.read();
       if (deadline.aborted) throw new RequestBodyError("Request body timed out", 408);
       if (done) break;
+      if (value.byteLength > maxBytes - bytes) throw new RequestBodyError("Request body is too large", 413);
+      buffer.set(value, bytes);
       bytes += value.byteLength;
-      if (bytes > maxBytes) throw new RequestBodyError("Request body is too large", 413);
-      chunks.push(value);
     }
-    const joined = new Uint8Array(bytes);
-    let offset = 0;
-    for (const chunk of chunks) { joined.set(chunk, offset); offset += chunk.length; }
-    try { return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(joined)); }
+    try { return new TextDecoder("utf-8", { fatal: true }).decode(buffer.subarray(0, bytes)); }
     catch { throw new RequestBodyError("Invalid JSON body", 400); }
   } finally {
     deadline.removeEventListener("abort", cancelRead);

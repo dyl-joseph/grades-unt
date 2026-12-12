@@ -3,16 +3,13 @@ import test from "node:test";
 import {
   createManifestLoader,
   decryptBlob,
-  findInstructorEntries,
-  fromInstructorSlug,
   loadCourseByCode,
   loadInstructorSections,
   searchManifest,
-  searchManifestEntries,
   type EncryptedCourse,
   type EncryptedSection,
-  type ManifestEntry,
 } from "./encryptedData";
+import { findInstructorEntries, fromInstructorSlug, searchManifestEntries, type ManifestEntry } from "./manifest";
 
 const passphrase = "test-data-key";
 

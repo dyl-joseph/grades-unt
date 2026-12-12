@@ -43,6 +43,20 @@ test("GitHub CI executes production Lua against an isolated Redis service", () =
   assert.doesNotMatch(workflow, /secrets\.(RATE_LIMIT_REDIS|UPSTASH)/);
 });
 
+test("browser jobs receive the compiled addon after npm ci clears node_modules", () => {
+  for (const name of ["chromium-scroll", "firefox-scroll", "browser-scroll"]) {
+    const job = workflow.match(new RegExp(`^  ${name}:\\n(?: {4}.*\\n|\\n)*`, "m"))?.[0];
+    assert.ok(job, `The ${name} job is missing`);
+    assert.match(job, /needs: browser-api/);
+    const install = job.indexOf("npm ci --prefix unt-grade-distribution");
+    const download = job.indexOf("actions/download-artifact");
+    const run = job.indexOf("run test:e2e");
+    assert.ok(install >= 0 && install < download && download < run, name);
+    assert.match(job, /path: unt-grade-distribution\/node_modules\/@unt-grades\/api/);
+    assert.match(job, /SCROLL_PREBUILT_API: "1"/);
+  }
+});
+
 test("GitHub CI prepares the pinned Chromium and Firefox browsers with the fixture build", () => {
   for (const browser of ["chromium", "firefox"]) {
     const job = workflow.match(new RegExp(`^  ${browser}-scroll:\\n(?: {4}.*\\n|\\n)*`, "m"))?.[0];
