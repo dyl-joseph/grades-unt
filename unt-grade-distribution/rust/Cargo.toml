@@ -9,7 +9,7 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-base64 = "0.22"
+base64 = "0.23"
 icu_collator = "2"
 napi = { version = "3", features = ["napi8", "async"] }
 napi-derive = "3"
