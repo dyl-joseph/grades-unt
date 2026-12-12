@@ -2,6 +2,8 @@
 
 The median warm course lookup fell from **71.6 ms to 8.2 ms** in five local rounds with 16 concurrent clients. Each build handled 4,000 measured requests, all with the expected responses, 4,000 quota checks and 800 search inserts. The test used local services. It cannot predict a production traffic ceiling.
 
+The [recorded results](api-load-results.json) include every HTTP round, the memory samples and the outcomes of the additional stress checks. The HTTP comparison used the code in `936d05d1` and `b4c70c34`. The later MCP function limit was checked separately.
+
 ## Reproduce
 
 From the repository root, export the original implementation and run the [load test](api-load.mjs). The script installs dependencies and builds both versions in temporary directories. Use a trusted baseline because the script runs its build commands.
@@ -38,6 +40,12 @@ The final untimed check calls the native reader directly. It requires every page
 Each store limits pending cold callers to 4,096, enough for one request per course in the 3,664-entry manifest. Four workers decrypt at a time. A full queue or a 30-second wait returns a retryable tool error. The [store tests](../rust/src/store.rs) exercise both cases with a paused clock and check that another read can proceed afterward.
 
 In a separate local stress test, one course was warm and the other 3,663 synthetic courses all loaded on the first try, both with 512 callers and with all 3,663 at once. Sending 6,144 concurrent reads exceeded the limit. Of those, 4,104 completed and 2,040 needed a retry. All retries succeeded at a concurrency of 64. These calls went directly to the native reader and are excluded from the HTTP timings above.
+
+The full sweep ran on the Mac. The Amazon Linux 2023 check used an emulated x86-64 container with three CPUs and 5 GiB of memory. It passed both smaller native bursts. A host with less CPU time may need retries well before the queue fills.
+
+For a separate deadline check, four named pipes stalled metadata reads in a fresh standalone server. All four callers received retryable MCP errors after about 30 seconds. A warm page still loaded. A fifth cold call waited until the pipes were released, then completed along with all four retries. The timeout ends the caller's wait. A running worker keeps its slot until its file read or decryption finishes.
+
+The production build recorded a 60-second limit for `/api/mcp`. Another 4,000 HTTP requests passed with that setting. A live deployment and any shorter client deadlines remain unverified.
 
 ## Memory checks
 
