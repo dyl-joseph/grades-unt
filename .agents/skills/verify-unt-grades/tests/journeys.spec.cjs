@@ -51,13 +51,17 @@ test("@grades filters semesters and follows instructor and course links", async 
   await expect(page.getByRole("heading", { name: "MATH 1200 — Verification Algebra" })).toBeVisible();
 });
 
-test("@saved persists a bookmark, exports its PDF and removes the course", async ({ page }, info) => {
+test("@saved persists bookmarks, exports every grade and removes individual courses", async ({ page }, info) => {
   await page.goto(coursePath);
   await page.getByRole("button", { name: "Save bookmark" }).click();
   await page.getByRole("link", { name: "Saved courses with 1 item", exact: true }).click();
   await expect(page).toHaveURL(/\/cart$/);
   await page.reload();
   await expect(page.getByRole("heading", { name: "CSCE 1100" })).toBeVisible();
+  await page.goto("/course/MUSI/1300");
+  await page.getByRole("button", { name: "Save bookmark" }).click();
+  await page.getByRole("link", { name: "Saved courses with 2 items" }).click();
+  await expect(page.getByText(/Combined GPA/)).toContainText("3.13");
   const waiting = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download PDF" }).click();
   const download = await waiting;
@@ -66,7 +70,16 @@ test("@saved persists a bookmark, exports its PDF and removes the course", async
   await download.saveAs(pdf);
   const bytes = await readFile(pdf, "latin1");
   expect(bytes).toMatch(/^%PDF-/);
-  expect(bytes).toContain("CSCE 1100");
+  const cells = Array.from(bytes.matchAll(/\(([^()]*)\) Tj/g), match => match[1]);
+  expect(cells.slice(cells.indexOf("Course"))).toEqual([
+    "Course", "Title", "GPA", "Sections", "Enrolled", "%A", "%B", "%C", "%D", "%F", "%P", "%NP", "%W", "%I",
+    "CSCE 1100", "Verification Algorithms", "3.13", "2", "8", "37.5%", "37.5%", "25%", "0%", "0%", "0%", "0%", "0%", "0%",
+    "MUSI 1300", "Verification Ensemble", "N/A", "1", "4", "0%", "0%", "0%", "0%", "0%", "25%", "25%", "25%", "25%",
+  ]);
+  await page.getByRole("button", { name: "Remove saved course" }).first().click();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "MUSI 1300" })).toBeVisible();
+  await expect(page.getByText(/Combined GPA/)).toHaveCount(0);
   await page.getByRole("button", { name: "Remove saved course" }).click();
   await page.reload();
   await expect(page.getByRole("heading", { name: "No saved courses yet" })).toBeVisible();

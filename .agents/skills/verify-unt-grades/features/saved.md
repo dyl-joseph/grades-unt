@@ -15,7 +15,7 @@ Use **Save bookmark** on the course page, then the saved-courses link in the nav
 
 Preconditions: The browser starts with an empty cart.
 
-Run the launcher with `--grep '@doctor|@saved'`. Save CSCE 1100 and open **Saved courses with 1 item**. Reload and confirm the CSCE 1100 heading. Click **Download PDF** and check the downloaded PDF contains the course code. Click **Remove saved course**, reload, and confirm **No saved courses yet**.
+Run the launcher with `--grep '@doctor|@saved'`. Save CSCE 1100 and open **Saved courses with 1 item**. Reload and confirm the CSCE 1100 heading. Save MUSI 1300 and download the PDF. Check all nine grade columns. Each of P, NP, W and I should account for 25% of MUSI 1300. Remove CSCE 1100, reload and confirm MUSI 1300 remains. Remove that course and reload to confirm **No saved courses yet**.
 
 ## Gotchas
 
