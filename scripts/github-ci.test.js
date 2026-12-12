@@ -7,8 +7,8 @@ const repoRoot = path.resolve(__dirname, "..");
 const workflowPath = path.join(repoRoot, ".github", "workflows", "ci.yml");
 const workflow = fs.readFileSync(workflowPath, "utf8");
 
-test("GitHub CI runs for pull requests into main", () => {
-  assert.match(workflow, /^on:\n  pull_request:\n    branches:\n      - main/m);
+test("GitHub CI runs on every pull request and merge group, plus pushes to main", () => {
+  assert.match(workflow, /^on:\n  pull_request:\n  merge_group:\n  push:\n    branches:\n      - main\n\n/m);
   assert.doesNotMatch(workflow, /pull_request_target:/);
   assert.doesNotMatch(workflow, /^\s+paths(-ignore)?:/m);
 });
@@ -21,6 +21,7 @@ test("GitHub CI installs the web app before running the local gate", () => {
   assert.match(workflow, /cache-dependency-path: unt-grade-distribution\/package-lock\.json/);
   assert.match(workflow, /run: npm ci --prefix unt-grade-distribution/);
   assert.match(workflow, /run: scripts\/ci-local\.sh/);
+  assert.match(workflow, /run: npm --prefix unt-grade-distribution run test:load/);
 });
 
 test("GitHub CI builds without Vercel production secrets", () => {

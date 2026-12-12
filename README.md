@@ -18,7 +18,9 @@ The Next.js app in `unt-grade-distribution/` reads **encrypted static data deplo
 
 ## Checks
 
-Install Node 22 or 24, rustup and a C compiler. Run `npm ci --prefix unt-grade-distribution`, then `scripts/ci-local.sh`. The script checks the Rust APIs, Node code and production build. CI also exercises Redis, the [standalone server under load](unt-grade-distribution/README.md#testing-under-load) and the browser suites.
+Install Node 22 or 24, rustup and a C compiler. Run `npm ci --prefix unt-grade-distribution`, then `scripts/ci-local.sh`. The script checks the Rust APIs, Node code and production build.
+
+CI runs the local checks, Redis integration, [standalone load test](unt-grade-distribution/README.md#testing-under-load) and scroll tests on every pull request, merge group and push to `main`. This includes PRs that target another PR's branch. Bombadil runs separately on pull requests and merge groups.
 
 ### Browser checks for every pull request
 
