@@ -51,7 +51,7 @@
     "babel-plugin-react-compiler": "1.0.0",
     "csv-parse": "7.0.3",
     "dependency-cruiser": "^18.9.1",
-    "eslint": "^9.39.5",
+    "eslint": "^10.16.0",
     "eslint-config-next": "^16.5.1",
     "jsdom": "^31.0.1",
     "pngjs": "^7.0.0",
