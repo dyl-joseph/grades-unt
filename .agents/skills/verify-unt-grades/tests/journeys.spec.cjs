@@ -51,6 +51,33 @@ test("@grades filters semesters and follows instructor and course links", async 
   await expect(page.getByRole("heading", { name: "MATH 1200 — Verification Algebra" })).toBeVisible();
 });
 
+test("@grades Back and Forward never expose grades for a different URL", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.gradeHistory = [];
+    window.addEventListener("popstate", () => {
+      window.gradeHistory.push({
+        path: location.pathname,
+        gpa: document.querySelector("main .gpa-value")?.textContent ?? null,
+      });
+    });
+  });
+
+  const gpa = page.locator("main .gpa-value").first();
+  await page.goto(coursePath);
+  await expect(gpa).toHaveText("3.13");
+  await page.getByRole("link", { name: "Fixture, Ada" }).click();
+  await expect(gpa).toHaveText("3.17");
+  await page.goBack();
+  await expect(gpa).toHaveText("3.13");
+  await page.goForward();
+  await expect(gpa).toHaveText("3.17");
+
+  const snapshots = await page.evaluate(() => window.gradeHistory);
+  expect(snapshots.map(({ path }) => path)).toEqual([coursePath, "/instructor/Fixture%2CAda"]);
+  expect([null, "3.13"]).toContain(snapshots[0].gpa);
+  expect([null, "3.17"]).toContain(snapshots[1].gpa);
+});
+
 test("@saved persists bookmarks, exports every grade and removes individual courses", async ({ page }, info) => {
   await page.goto(coursePath);
   await page.getByRole("button", { name: "Save bookmark" }).click();
