@@ -260,20 +260,23 @@ test("@saved opens a bookmarked course and shares an instructor link", async ({ 
 });
 
 test("@saved recovers from damaged storage and preserves valid bookmarks", async ({ page }) => {
+  const savedCourse = page.getByRole("heading", { name: "CSCE 1100", level: 3, exact: true });
   await page.goto(course);
   await page.getByRole("button", { name: "Save bookmark" }).click();
   await page.getByRole("link", { name: "Saved courses with 1 item", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "CSCE 1100" })).toBeVisible();
+  await expect(page).toHaveURL(/\/cart$/);
+  await expect(savedCourse).toBeVisible();
   await page.evaluate(() => {
     const key = "unt-grades-saved-courses";
     const stored = JSON.parse(localStorage.getItem(key));
     localStorage.setItem(key, JSON.stringify([null, { prefix: "MISSING" }, ...stored]));
   });
   await page.reload();
-  await expect(page.getByRole("heading", { name: "CSCE 1100" })).toBeVisible();
+  await expect(savedCourse).toBeVisible();
   await expect(page.getByRole("button", { name: "Remove saved course" })).toHaveCount(1);
   await page.evaluate(() => localStorage.setItem("unt-grades-saved-courses", "{"));
   await page.reload();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("unt-grades-saved-courses"))).toBe("[]");
   await expect(page.getByRole("heading", { name: "No saved courses yet" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Download PDF" })).toHaveCount(0);
   await page.getByRole("link", { name: "Browse Courses" }).click();

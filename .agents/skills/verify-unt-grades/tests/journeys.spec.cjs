@@ -57,7 +57,7 @@ test("@saved persists bookmarks, exports every grade and removes individual cour
   await page.getByRole("link", { name: "Saved courses with 1 item", exact: true }).click();
   await expect(page).toHaveURL(/\/cart$/);
   await page.reload();
-  await expect(page.getByRole("heading", { name: "CSCE 1100" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "CSCE 1100", exact: true })).toBeVisible();
   await page.goto("/course/MUSI/1300");
   await page.getByRole("button", { name: "Save bookmark" }).click();
   await page.getByRole("link", { name: "Saved courses with 2 items" }).click();
@@ -79,7 +79,7 @@ test("@saved persists bookmarks, exports every grade and removes individual cour
   await page.getByRole("button", { name: "Remove saved course" }).first().click();
   await expect(page.getByRole("link", { name: "Saved courses with 1 item", exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("heading", { name: "MUSI 1300" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "MUSI 1300", exact: true })).toBeVisible();
   await expect(page.getByText(/Combined GPA/)).toHaveCount(0);
   await page.getByRole("button", { name: "Remove saved course" }).click();
   await page.reload();
