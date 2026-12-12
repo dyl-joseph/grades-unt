@@ -10,12 +10,12 @@ export const metadata: Metadata = pageMetadata({
 });
 
 type SearchPageProps = {
-  searchParams: Promise<{ query?: string }>;
+  searchParams: Promise<{ query?: string | string[] }>;
 };
 
 export default async function SearchPage({ searchParams }: SearchPageProps) {
   const { query } = await searchParams;
-  const trimmedQuery = query?.trim() ?? "";
+  const trimmedQuery = (Array.isArray(query) ? query[0] : query)?.trim() ?? "";
   const searchedQuery = trimmedQuery || "that search";
 
   return (
@@ -27,7 +27,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
         <h1 className="text-4xl font-bold sm:text-6xl text-ui-accent">
           No results found
         </h1>
-        <p className="mt-4 text-sm text-ui-muted">
+        <p className="mt-4 wrap-anywhere text-sm text-ui-muted">
           Nothing matched &ldquo;{searchedQuery}&rdquo;
         </p>
 

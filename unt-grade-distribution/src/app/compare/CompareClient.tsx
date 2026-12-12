@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { aggregateGrades, calculateGPA, toChartData, toGradeData, type ChartDataPoint } from "@/lib/grades";
+import { aggregateGrades, calculateGPA, formatCount, toChartData, toGradeData, type ChartDataPoint } from "@/lib/grades";
 import GradeChart from "@/components/GradeChart";
 import { useDebounce } from "@/hooks/useDebounce";
 import {
@@ -170,7 +170,7 @@ function ComparePanel({
   onClear: () => void;
 }) {
   const hasQuery = query.trim().length >= 2;
-  const open = focused && hasQuery && (loadingResults || results.length > 0 || !!error);
+  const open = focused && hasQuery && !loadingResults;
 
   return (
     <section className="rounded-[28px] border p-5 border-ui-border bg-ui-surface md:p-6">
@@ -243,9 +243,9 @@ function ComparePanel({
         {open && (
           <div className="absolute z-20 mt-2 max-h-72 w-full overflow-auto rounded-2xl border border-ui-border bg-ui-surface">
             {error ? (
-              <div className="px-4 py-3 text-sm text-red-600 dark:text-red-300">{error}</div>
+              <div role="alert" className="px-4 py-3 text-sm text-red-600 dark:text-red-300">{error}</div>
             ) : results.length === 0 ? (
-              <div className="px-4 py-3 text-sm text-ui-muted">No results found.</div>
+              <div role="status" className="px-4 py-3 text-sm text-ui-muted">No results found.</div>
             ) : (
               results.map((item) => (
                 <button
@@ -316,7 +316,7 @@ function ComparePanel({
               <div>
                 <h3 className="text-lg font-semibold text-ui-text">{data.label}</h3>
                 <p className="text-sm text-ui-muted">
-                  {data.summary.sections} sections · {data.summary.students.toLocaleString()} students · GPA {data.summary.gpa === null ? "N/A" : data.summary.gpa.toFixed(2)}
+                  {formatCount(data.summary.sections, "section")} · {formatCount(data.summary.students, "student")} · GPA {data.summary.gpa === null ? "N/A" : data.summary.gpa.toFixed(2)}
                 </p>
               </div>
             </div>
@@ -357,10 +357,9 @@ function useCompareSide(initialKind: CompareType, initialSelection: Selection) {
 
   const searchQuery = debouncedQuery.trim();
   const searching = searchQuery.length >= 2;
-  const sameKindSearch = searching && search?.kind === kind ? search : null;
-  const currentSearch = sameKindSearch?.query === searchQuery ? sameKindSearch : null;
-  const results = (currentSearch ?? (sameKindSearch?.error ? null : sameKindSearch))?.results ?? NO_SUGGESTIONS;
-  const loadingResults = searching && !currentSearch;
+  const currentSearch = search?.kind === kind && search.query === query.trim() ? search : null;
+  const results = currentSearch?.results ?? NO_SUGGESTIONS;
+  const loadingResults = query.trim().length >= 2 && !currentSearch;
   const error = currentSearch?.error ?? null;
 
   const currentLoad = selected && loaded?.kind === kind && loaded.selected === selected ? loaded : null;

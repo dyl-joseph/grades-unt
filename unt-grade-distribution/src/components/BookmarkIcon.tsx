@@ -11,7 +11,7 @@ export default function BookmarkIcon() {
     <Link
       href="/cart"
       className="relative inline-flex items-center rounded-lg p-2 transition-colors text-ui-accent hover:text-ui-accent"
-      aria-label={`Saved courses with ${count} items`}
+      aria-label={`Saved courses with ${count} item${count === 1 ? "" : "s"}`}
     >
       <svg
         className="h-[30px] w-[32px]"

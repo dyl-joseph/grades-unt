@@ -12,7 +12,7 @@ From the repo root, install the Chromium version pinned by the app's Playwright 
 .agents/skills/verify-unt-grades/scripts/run.sh
 ```
 
-The runner copies the working tree's app source, tools, and build configuration to a fresh temporary directory. It installs locked dependencies, encrypts three synthetic sections with the app's CSV tool, and starts Next.js in development mode at `http://127.0.0.1:3197`. The server uses local rate counters and receives only the fixture data key. No database, Redis service, Supabase credentials, or production key is required.
+The runner copies the working tree's app source, tools, and build configuration to a fresh temporary directory. It installs locked dependencies, encrypts five synthetic sections and two student evaluations with the app's CSV tool, and starts Next.js in development mode at `http://127.0.0.1:3197`. The server uses local rate counters and receives only the fixture data key. No database, Redis service, Supabase credentials, or production key is required.
 
 The doctor passing means the server serves this run's manifest and the browser can decrypt a course. Playwright refuses to reuse an existing server. To run alongside another session, choose a free port with `VERIFY_PORT=3198`. Each run owns its build directory and browser contexts.
 
@@ -24,11 +24,11 @@ Run the read-only fixture checks on their own after a surprising result.
 .agents/skills/verify-unt-grades/scripts/run.sh --grep @doctor
 ```
 
-Each journey first compares the served manifest, including its random blob IDs, with the one just written to disk. The doctor also opens CSCE 1100 and checks its title and eight students. A failing manifest check means the instance or data is wrong. Inspect the run log before interpreting downstream failures.
+The core journeys compare the served manifest, including its random blob IDs, with the one just written to disk. The doctor also opens CSCE 1100 and checks its title and eight students. A failing manifest check means the instance or data is wrong. Inspect the run log before interpreting downstream failures.
 
 ## Drive
 
-Use the [feature map](features/README.md) to select a journey. The full run exercises all five. To focus on one, pass its tag along with the doctor.
+Use the [feature map](features/README.md) to select a journey. Run `npm --prefix unt-grade-distribution run test:bombadil` to include the desktop and mobile explorations and edge cases. Each exploration writes a `coverage.json` beside its binary trace. To focus on one, pass its tag along with the doctor.
 
 ```sh
 .agents/skills/verify-unt-grades/scripts/run.sh --grep '@doctor|@saved'

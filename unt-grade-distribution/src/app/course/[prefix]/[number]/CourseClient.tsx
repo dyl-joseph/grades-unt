@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { aggregateGrades, calculateGPA, toChartData, toGradeData } from "@/lib/grades";
+import { aggregateGrades, calculateGPA, formatCount, toChartData, toGradeData } from "@/lib/grades";
 import GpaBadge from "@/components/GpaBadge";
 import SectionCard from "@/components/SectionCard";
 import GradeChart from "@/components/GradeChart";
@@ -179,9 +179,9 @@ export default function CourseClient() {
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ui-muted sm:col-span-2">
           <span className="flex items-center gap-1.5">Overall GPA: <GpaBadge gpa={overallGPA} /></span>
-          <span>{sections.length} sections</span>
+          <span>{formatCount(sections.length, "section")}</span>
           <span>{semesterGroups.length} semester{semesterGroups.length !== 1 ? "s" : ""}</span>
-          <span>{aggregate.totalEnroll.toLocaleString()} total students</span>
+          <span>{formatCount(aggregate.totalEnroll, "total student")}</span>
         </div>
         {overallSpot && (
           <div className="sm:col-span-2">
@@ -246,7 +246,7 @@ export default function CourseClient() {
               <div className="mb-4 flex flex-wrap items-center gap-3">
                 <h3 className="text-base font-semibold text-ui-text">{label}</h3>
                 <span className="text-sm text-ui-muted">{items.length} section{items.length !== 1 ? "s" : ""}</span>
-                <span className="text-sm text-ui-muted">{semesterAggregate.totalEnroll.toLocaleString()} students</span>
+                <span className="text-sm text-ui-muted">{formatCount(semesterAggregate.totalEnroll, "student")}</span>
                 <span className="flex items-center gap-1.5 text-sm text-ui-muted">GPA: <GpaBadge gpa={calculateGPA(semesterAggregate)} /></span>
               </div>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

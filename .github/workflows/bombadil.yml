@@ -1,0 +1,42 @@
+name: Bombadil
+
+on:
+  pull_request:
+  merge_group:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bombadil-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    name: Bombadil and grade journeys
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: unt-grade-distribution/package-lock.json
+      - run: npm --prefix unt-grade-distribution run test:bombadil
+      - name: Summarize recorded browser actions
+        if: always()
+        run: node scripts/bombadil-summary.js >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: bombadil-traces
+          path: unt-grade-distribution/build/verification/
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: bombadil-coverage
+          path: unt-grade-distribution/build/verification/**/coverage.json
+          if-no-files-found: error
+          retention-days: 7

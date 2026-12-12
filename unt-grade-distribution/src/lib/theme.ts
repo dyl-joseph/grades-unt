@@ -21,12 +21,14 @@ function applyTheme(dark: boolean) {
 }
 
 let clearTransition: number | undefined;
+let latestRequest = 0;
 
 type ViewTransitionDocument = Document & {
   startViewTransition?: (update: () => void) => unknown;
 };
 
 export function setDarkTheme(dark: boolean) {
+  const request = ++latestRequest;
   const root = document.documentElement;
   if (root.classList.contains("dark") === dark) return;
 
@@ -34,7 +36,9 @@ export function setDarkTheme(dark: boolean) {
   const doc = document as ViewTransitionDocument;
 
   if (!reduceMotion && typeof doc.startViewTransition === "function") {
-    doc.startViewTransition(() => flushSync(() => applyTheme(dark)));
+    doc.startViewTransition(() => {
+      if (request === latestRequest) flushSync(() => applyTheme(dark));
+    });
     return;
   }
 

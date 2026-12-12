@@ -44,7 +44,6 @@ export default function SearchBar({ compact = false }: { compact?: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [navigatingPath, setNavigatingPath] = useState<string | null>(null);
   const debouncedQuery = useDebounce(query, DEBOUNCE_MS);
-  const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const requestId = useRef(0);
 
@@ -65,15 +64,15 @@ export default function SearchBar({ compact = false }: { compact?: boolean }) {
 
     const cached = clientCache.get(normalized);
     setResults(cached ?? null);
-    setIsOpen(Boolean(cached));
+    setIsOpen(normalized.length >= MIN_QUERY_LENGTH);
     setLoading(normalized.length >= MIN_QUERY_LENGTH && !cached);
     if (normalized.length >= MIN_QUERY_LENGTH && normalized === normalizedDebouncedQuery && !cached) {
       setQueryRevision((revision) => revision + 1);
     }
   }, [query, normalizeQuery, normalizedDebouncedQuery]);
 
-  const hasQuery = debouncedQuery.length >= MIN_QUERY_LENGTH;
-  const showCoursesFirst = /\d/.test(normalizedDebouncedQuery);
+  const hasQuery = query.trim().length >= MIN_QUERY_LENGTH;
+  const showCoursesFirst = /\d/.test(query);
 
   useEffect(() => {
     const normalized = normalizeQuery(debouncedQuery);
@@ -86,7 +85,6 @@ export default function SearchBar({ compact = false }: { compact?: boolean }) {
         rememberResult(normalized, data);
         if (requestId.current !== currentRequestId) return;
         setResults(data);
-        setIsOpen(true);
         setHighlightIdx(-1);
         setLoading(false);
         setError(null);
@@ -95,26 +93,12 @@ export default function SearchBar({ compact = false }: { compact?: boolean }) {
         if (requestId.current !== currentRequestId) return;
         setLoading(false);
         setError(cause instanceof Error ? cause.message : "Search request failed");
-        setIsOpen(true);
       });
 
     return () => {
       if (requestId.current === currentRequestId) requestId.current += 1;
     };
   }, [debouncedQuery, normalizeQuery, queryRevision]);
-
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(e.target as Node)
-      ) {
-        setIsOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, []);
 
   const items: SearchSuggestion[] = !results
     ? []
@@ -175,7 +159,7 @@ export default function SearchBar({ compact = false }: { compact?: boolean }) {
     if (e.key === "Enter" && isOpen && !loading && !error && items.length === 0 && hasQuery) {
       e.preventDefault();
       setIsOpen(false);
-      router.push(`/search?query=${encodeURIComponent(debouncedQuery.trim())}`);
+      router.push(`/search?query=${encodeURIComponent(query.trim())}`);
       return;
     }
     if (!isOpen || items.length === 0) return;
@@ -185,7 +169,7 @@ export default function SearchBar({ compact = false }: { compact?: boolean }) {
       setHighlightIdx((prev) => (prev + 1) % items.length);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setHighlightIdx((prev) => (prev - 1 + items.length) % items.length);
+      setHighlightIdx((prev) => prev <= 0 ? items.length - 1 : prev - 1);
     } else if (e.key === "Enter") {
       e.preventDefault();
       const targetIdx = highlightIdx >= 0 ? highlightIdx : 0;
@@ -195,7 +179,7 @@ export default function SearchBar({ compact = false }: { compact?: boolean }) {
   };
 
   return (
-    <div ref={containerRef} className={`course-search relative w-full ${compact ? "" : "max-w-3xl mx-auto"}`}>
+    <div className={`course-search relative w-full ${compact ? "" : "max-w-3xl mx-auto"}`}>
       <div className="relative">
         <svg
           className={`absolute left-3 top-1/2 -translate-y-1/2 text-ui-muted ${compact ? "h-4 w-4" : "h-6 w-6 left-4"}`}
@@ -221,8 +205,10 @@ export default function SearchBar({ compact = false }: { compact?: boolean }) {
           aria-activedescendant={isOpen && highlightIdx >= 0 ? `${listId}-${highlightIdx}` : undefined}
           value={query}
           onChange={(e) => updateQuery(e.target.value)}
-          onFocus={() => {
-            if (results || error) setIsOpen(true);
+          onFocus={() => setIsOpen(hasQuery)}
+          onBlur={() => {
+            setIsOpen(false);
+            setHighlightIdx(-1);
           }}
           onKeyDown={handleKeyDown}
           placeholder="Search course, professor, or class code..."
@@ -262,6 +248,7 @@ export default function SearchBar({ compact = false }: { compact?: boolean }) {
                   tabIndex={-1}
                   aria-selected={highlightIdx === index}
                   className={`flex w-full items-center px-3 py-2 text-left text-sm transition-colors ${highlightIdx === index ? "bg-ui-selected" : ""}`}
+                  onMouseDown={event => event.preventDefault()}
                   onClick={() => selectSuggestion(item)}
                   disabled={navigatingPath !== null}
                 >

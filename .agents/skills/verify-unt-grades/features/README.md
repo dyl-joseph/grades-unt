@@ -9,3 +9,10 @@ Use the [launch and doctor commands](../SKILL.md) before investigating a journey
 | [Saved courses and PDF](saved.md) | `@saved` | Reloaded cart and downloaded PDF |
 | [Comparison](compare.md) | `@compare` | Both panel summaries |
 | [MCP](mcp.md) | `@mcp` | JSON-RPC response bodies and HTTP trace |
+| Links, suggestions, and missing pages | `@navigation` | Recovery to the home page |
+| Themes and sharing | `@preferences` | Theme changes and clipboard contents |
+| Encrypted demo, when present | `@demo` | Failed attempts followed by decryption |
+
+Run `npm --prefix unt-grade-distribution run test:bombadil` to include the [explorations](../../../../unt-grade-distribution/bombadil/explore.spec.mjs) and [edge cases](../../../../unt-grade-distribution/bombadil/edges.spec.mjs) at both widths. Filter with `-- --grep @grades` to check response-weighted evaluations, absent ratings, retry messages and non-letter grades. CSCE 1100 has four evaluation responses. Lee Example teaches MUSI 1300 with four non-letter grades and ART 1400 with a single D. The five enrollments should give Lee a GPA of 1.00.
+
+Use `@charts` for tooltip values, `@layout` for responsive controls and intentional layout failures, and `@bombadil` for the route inventory and randomized actions.

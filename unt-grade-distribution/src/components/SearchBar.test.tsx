@@ -153,6 +153,12 @@ test("changing the query cannot select suggestions from the previous query", asy
   for (const option of document.querySelectorAll<HTMLElement>('[role="option"]')) {
     assert.equal(option.tabIndex, -1);
   }
+  const suggestions = document.querySelectorAll('[role="option"]');
+  assert.equal(suggestions.length, 2);
+  await act(async () => {
+    input().dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+  });
+  assert.equal(input().getAttribute("aria-activedescendant"), suggestions[1].id);
   await act(async () => instructorButton.click());
   await act(async () => document.getElementById("change-path")!.click());
 
@@ -217,4 +223,34 @@ test("changing the query cannot select suggestions from the previous query", asy
   assert.equal(keyboardLogBody.rawQuery, "CSCE 1030");
   assert.equal(keyboardLogBody.coursePrefix, "CSCE");
   assert.equal(searchLogStatuses[3], 204);
+
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  await act(async () => {
+    input().focus();
+    changeQuery("PRINCIPLES");
+  });
+  assert.equal(input().getAttribute("aria-busy"), "true");
+  await act(async () => {
+    input().dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  });
+  await act(async () => t.mock.timers.tick(300));
+  assert.equal(input().getAttribute("aria-busy"), "false");
+  assert.equal(input().getAttribute("aria-expanded"), "false", "late results must stay dismissed");
+  assert.notEqual(document.activeElement, input());
+  await act(async () => input().focus());
+  assert.equal(input().getAttribute("aria-expanded"), "true");
+  await act(async () => input().blur());
+  assert.equal(input().getAttribute("aria-expanded"), "false", "leaving the field dismisses results");
+
+  await act(async () => input().focus());
+  for (const query of ["ACCT 2011", "missing"]) {
+    await act(async () => changeQuery(query));
+    await act(async () => t.mock.timers.tick(300));
+    assert.match(document.querySelector('[role="status"]')?.textContent ?? "", /No matching courses/);
+  }
+  await act(async () => changeQuery("ACCT 2011"));
+  await act(async () => {
+    input().dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  });
+  assert.equal(pushes.at(-1), "/search?query=ACCT%202011", "use the current cached query on Enter");
 });

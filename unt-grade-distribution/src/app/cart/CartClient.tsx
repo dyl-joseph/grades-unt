@@ -5,7 +5,7 @@ import { useSavedCourses } from "@/context/SavedCoursesContext";
 import { downloadCartPDF } from "@/lib/pdf";
 import GpaBadge from "@/components/GpaBadge";
 import GradeChart from "@/components/GradeChart";
-import { toChartData, calculateGPA } from "@/lib/grades";
+import { toChartData, calculateGPA, formatCount } from "@/lib/grades";
 import type { CartItem } from "@/lib/types";
 
 export default function CartClient() {
@@ -163,8 +163,8 @@ function CartCourseCard({
         <span className="flex items-center gap-1">
           GPA: <GpaBadge gpa={item.gpa} />
         </span>
-        <span>{item.sectionCount} sections</span>
-        <span>{item.totalEnroll.toLocaleString()} students</span>
+        <span>{formatCount(item.sectionCount, "section")}</span>
+        <span>{formatCount(item.totalEnroll, "student")}</span>
       </div>
 
       <div className="mt-3">

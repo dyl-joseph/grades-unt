@@ -20,6 +20,24 @@ The Next.js app in `unt-grade-distribution/` reads **encrypted static data deplo
 
 Run `scripts/ci-local.sh`. CI runs the same script, plus the Redis and browser suites.
 
+### Browser checks for every pull request
+
+GitHub Actions runs Bombadil and the Playwright grade journeys on an isolated Linux runner. To reproduce locally with Node 22 or 24, Bash, and Chrome on Linux or Apple silicon, run this from the repository root.
+
+```sh
+npm --prefix unt-grade-distribution run test:bombadil
+```
+
+The command installs locked dependencies and Playwright Chromium in a temporary test environment. It encrypts synthetic grades and starts a local server. Set `VERIFY_PORT` if port 3197 is busy. To run one case, append `-- --grep "explores course"`.
+
+The [route list](unt-grade-distribution/bombadil/explore.spec.mjs) must cover every App Router page. Each page runs at 390 × 844 and 1280 × 800. Playwright checks the heading and controls before [Bombadil](unt-grade-distribution/bombadil/browser.js) explores the page. The home page gets 40 seconds for browser startup. Other pages get 10 seconds each. Bombadil instruments JavaScript files only because rewriting the inline theme script causes a React hydration error.
+
+The suite checks control visibility, overlap, keyboard selection, comparison modes, [grade totals and student evaluations](unt-grade-distribution/bombadil/grades.ts) against the encrypted fixture. Additional starting URLs exercise non-letter grades, mixed enrollments and instructor comparisons. [Grade journeys](.agents/skills/verify-unt-grades/tests/journeys.spec.cjs) and [edge cases](unt-grade-distribution/bombadil/edges.spec.mjs) verify specific outcomes such as the exported PDF, chart tooltips, and recovery after a failed request.
+
+Each exploration must record at least two clicks, including one on its starting page. The GitHub Actions summary shows the controls clicked and action counts at each width. Download `bombadil-coverage` for the individual reports and visited routes. Random exploration cannot guarantee every interaction or detect every visual defect.
+
+On failure, download the `bombadil-traces` artifact or open the local evidence directory printed at startup. After `npm ci` in `unt-grade-distribution`, run `npx bombadil browser inspect /path/to/bombadil.bin` or `npx playwright show-trace /path/to/trace.zip`.
+
 ## Maintainers
 
 - [Dylan Joseph](https://github.com/dyl-joseph)

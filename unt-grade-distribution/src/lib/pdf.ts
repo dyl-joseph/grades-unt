@@ -1,5 +1,6 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { GRADE_ORDER, toChartData } from "@/lib/grades";
 import type { CartItem } from "@/lib/types";
 
 export function downloadCartPDF(items: CartItem[]) {
@@ -13,45 +14,20 @@ export function downloadCartPDF(items: CartItem[]) {
   doc.setTextColor(100, 100, 100);
   doc.text(`Generated ${new Date().toLocaleDateString()}`, 14, 25);
 
-  const body = items.map((item) => {
-    const pct = (n: number) =>
-      item.totalEnroll > 0
-        ? `${Math.round((n / item.totalEnroll) * 1000) / 10}%`
-        : "—";
-    return [
-      `${item.prefix} ${item.number}`,
-      item.title,
-      item.gpa !== null ? item.gpa.toFixed(2) : "N/A",
-      item.sectionCount.toString(),
-      item.totalEnroll.toLocaleString(),
-      pct(item.gradeA),
-      pct(item.gradeB),
-      pct(item.gradeC),
-      pct(item.gradeD),
-      pct(item.gradeF),
-      pct(item.gradeW),
-    ];
-  });
+  const body = items.map((item) => [
+    `${item.prefix} ${item.number}`,
+    item.title,
+    item.gpa !== null ? item.gpa.toFixed(2) : "N/A",
+    item.sectionCount.toString(),
+    item.totalEnroll.toLocaleString(),
+    ...toChartData(item).map(({ percentage }) => item.totalEnroll > 0 ? `${percentage}%` : "—"),
+  ]);
 
   autoTable(doc, {
     startY: 30,
-    head: [
-      [
-        "Course",
-        "Title",
-        "GPA",
-        "Sections",
-        "Enrolled",
-        "%A",
-        "%B",
-        "%C",
-        "%D",
-        "%F",
-        "%W",
-      ],
-    ],
+    head: [["Course", "Title", "GPA", "Sections", "Enrolled", ...GRADE_ORDER.map(grade => `%${grade}`)]],
     body,
-    styles: { fontSize: 9, cellPadding: 3 },
+    styles: { fontSize: 9, cellPadding: { horizontal: 2, vertical: 3 } },
     headStyles: {
       fillColor: [27, 94, 32],
       textColor: 255,
