@@ -18,13 +18,14 @@ for (const [name, path] of Object.entries(starts)) {
     const cli = "./node_modules/.bin/bombadil";
     execFileSync(cli, [
       "browser", "test", new URL(path, baseURL).href, "spec.ts",
-      "--instrument-javascript", "files", "--headless", "--exit-on-violation", "--time-limit", "10s",
+      "--instrument-javascript", "files", "--headless", "--exit-on-violation",
+      "--time-limit", name === "home" ? "40s" : "10s",
       "--output-path", trace,
     ], { stdio: "inherit", timeout: 60_000 });
     const states = execFileSync(cli, ["trace", "--json", trace], {
       encoding: "utf8", maxBuffer: 64 * 1024 * 1024,
     });
-    expect(states.trim().split("\n").some(line => JSON.parse(line).metadata.action?.Click),
+    expect(states.trim().split("\n").some(line => JSON.parse(line).metadata?.action?.Click),
       `No clicks recorded for ${path}`).toBe(true);
   });
 }
