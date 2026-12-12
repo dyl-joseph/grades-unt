@@ -3,6 +3,7 @@ import { readBoundedText, RequestBodyError, requestBodyErrorResponse } from "@/l
 import { handler } from "./tools";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 export { handler as GET };
 
 export async function POST(request: Request) {
