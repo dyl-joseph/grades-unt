@@ -62,6 +62,8 @@ check hydrate legacy ThemeMatchesSnapshot COUNTEREXAMPLE
 check upload current ExpiredUploadIs408 pass
 check upload legacy ExpiredUploadIs408 pass
 check upload no-abort-check ExpiredUploadIs408 COUNTEREXAMPLE
+check upload current ExpiredReadIsCancelled pass
+check upload no-entry-check ExpiredReadIsCancelled COUNTEREXAMPLE
 check debounce current NoObsoleteDebounce pass
 check debounce no-cleanup NoObsoleteDebounce COUNTEREXAMPLE
 check fallback current NoObsoleteFallbackCleanup pass

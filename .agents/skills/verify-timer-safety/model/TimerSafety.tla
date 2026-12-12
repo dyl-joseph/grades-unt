@@ -65,25 +65,40 @@ ThemeMatchesSnapshot ==
   s.shown = (IF s.browserSnapshot THEN s.system ELSE "none")
 
 UploadInit ==
-  s = [hasPrefix |-> FALSE, expired |-> FALSE, cancelled |-> FALSE, status |-> 0]
+  \E expired \in (IF Variant = "legacy" THEN {FALSE} ELSE BOOLEAN) :
+    s = [started |-> FALSE, hasPrefix |-> FALSE, expired |-> expired, cancelled |-> FALSE, status |-> 0]
+
+OpenReader ==
+  /\ Scenario = "upload"
+  /\ ~s.started
+  /\ s' = IF s.expired /\ Variant # "no-entry-check"
+          THEN [s EXCEPT !.started = TRUE, !.cancelled = TRUE, !.status = 408]
+          ELSE [s EXCEPT !.started = TRUE]
+
+ExpiredReadIsCancelled ==
+  s.started /\ s.expired => s.cancelled
 
 ReadValidPrefix ==
   /\ Scenario = "upload"
+  /\ s.started
   /\ s.status = 0 /\ ~s.expired /\ ~s.hasPrefix
   /\ s' = [s EXCEPT !.hasPrefix = TRUE]
 
 FinishUpload ==
   /\ Scenario = "upload"
+  /\ s.started
   /\ s.status = 0 /\ ~s.expired
   /\ s' = [s EXCEPT !.status = IF s.hasPrefix THEN 200 ELSE 400, !.cancelled = TRUE]
 
 ExpireUpload ==
   /\ Scenario = "upload"
+  /\ s.started
   /\ s.status = 0 /\ ~s.expired
   /\ s' = [s EXCEPT !.expired = TRUE, !.cancelled = (Variant # "legacy")]
 
 SettleExpiredUpload ==
   /\ Scenario = "upload"
+  /\ s.started /\ (s.cancelled \/ Variant = "legacy")
   /\ s.status = 0 /\ s.expired
   /\ s' = [s EXCEPT !.status = IF Variant = "no-abort-check"
                                THEN IF s.hasPrefix THEN 200 ELSE 400
@@ -166,6 +181,7 @@ Next ==
   \/ \E i \in Attempts : ResetCopy(i)
   \/ ReadBrowserTheme
   \/ ShowThemeFromTimer
+  \/ OpenReader
   \/ ReadValidPrefix
   \/ FinishUpload
   \/ ExpireUpload
