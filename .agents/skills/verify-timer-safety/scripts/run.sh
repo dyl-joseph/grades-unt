@@ -66,5 +66,5 @@ check debounce current NoObsoleteDebounce pass
 check debounce no-cleanup NoObsoleteDebounce COUNTEREXAMPLE
 check fallback current NoObsoleteFallbackCleanup pass
 check fallback no-cleanup NoObsoleteFallbackCleanup COUNTEREXAMPLE
-check crossfade current SettledThemeMatchesRequest FINDING
-check crossfade respect-latest SettledThemeMatchesRequest pass
+check crossfade current SettledThemeMatchesRequest pass
+check crossfade legacy SettledThemeMatchesRequest COUNTEREXAMPLE

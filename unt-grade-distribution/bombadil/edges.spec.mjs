@@ -3,6 +3,31 @@ import { test, expect } from "@playwright/test";
 const course = "/course/CSCE/1100";
 const courseHeading = "CSCE 1100 — Verification Algorithms";
 
+test("@preferences honors the latest system preference while a theme change is queued", async ({ page }, info) => {
+  const initial = info.project.name === "mobile" ? "dark" : "light";
+  const next = initial === "dark" ? "light" : "dark";
+  await page.goto("/");
+  const toggle = page.getByRole("button", { name: `Switch to ${next} mode` });
+  await expect(toggle).toBeVisible();
+  await page.evaluate(() => {
+    const pending = [];
+    document.startViewTransition = update => pending.push(update);
+    const changes = [];
+    const preference = matchMedia("(prefers-color-scheme: dark)");
+    preference.addEventListener("change", event => changes.push(event.matches));
+    window.themeEvents = { pending, changes };
+  });
+  await page.emulateMedia({ colorScheme: next });
+  await expect.poll(() => page.evaluate(() => window.themeEvents.pending.length)).toBe(1);
+  await page.emulateMedia({ colorScheme: initial });
+  await expect.poll(() => page.evaluate(() => window.themeEvents.changes)).toEqual([next === "dark", initial === "dark"]);
+  await page.evaluate(async () => {
+    for (const update of window.themeEvents.pending) await update();
+  });
+  expect(await page.locator("html").evaluate(root => root.classList.contains("dark"))).toBe(initial === "dark");
+  await expect(toggle).toBeVisible();
+});
+
 test("@search wraps keyboard selection, dismisses and searches by first name", async ({ page }) => {
   await page.goto("/");
   const search = page.getByRole("combobox");

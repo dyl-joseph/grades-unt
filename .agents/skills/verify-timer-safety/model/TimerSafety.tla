@@ -129,27 +129,28 @@ NoObsoleteFallbackCleanup ==
   s.removedBy = s.activeAtRemoval
 
 CrossfadeInit ==
-  s = [requested |-> "light", applied |-> "light", pending |-> "none", requests |-> 0]
+  \E theme \in {"light", "dark"} :
+    s = [requested |-> theme, applied |-> theme, pending |-> {}, requests |-> 0]
 
-RequestDark ==
+RequestTheme(theme) ==
   /\ Scenario = "crossfade"
-  /\ s.requests = 0
-  /\ s' = [s EXCEPT !.requested = "dark", !.pending = "dark", !.requests = 1]
+  /\ s.requests < 2
+  /\ s' = [s EXCEPT !.requested = theme, !.requests = @ + 1,
+                    !.pending = IF s.applied = theme THEN @
+                                ELSE @ \cup {[id |-> s.requests + 1, theme |-> theme]}]
 
-RequestLight ==
-  /\ Scenario = "crossfade"
-  /\ s.requests = 1
-  /\ s' = [s EXCEPT !.requested = "light", !.requests = 2,
-                    !.pending = IF s.applied # "light" THEN "light"
-                                ELSE IF Variant = "current" THEN @ ELSE "none"]
+RequestDark == RequestTheme("dark")
+RequestLight == RequestTheme("light")
 
 ApplyViewTransition ==
   /\ Scenario = "crossfade"
-  /\ s.pending # "none"
-  /\ s' = [s EXCEPT !.applied = s.pending, !.pending = "none"]
+  /\ \E update \in s.pending :
+       s' = [s EXCEPT !.pending = @ \ {update},
+                      !.applied = IF Variant = "legacy" \/ update.id = s.requests
+                                  THEN update.theme ELSE @]
 
 SettledThemeMatchesRequest ==
-  s.pending = "none" => s.applied = s.requested
+  s.pending = {} => s.applied = s.requested
 
 Init ==
   CASE Scenario = "share" -> ShareInit

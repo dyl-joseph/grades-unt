@@ -95,6 +95,15 @@ export const validGradeAverages = always(() =>
   page.current.gpas.every(gpa => gpa === "N/A" || /^(?:[0-3]\.\d{2}|4\.00)$/.test(gpa))
 );
 
+const theme = extract(({ document }) => ({
+  dark: document.documentElement.classList.contains("dark"),
+  toggle: document.querySelector('nav button[aria-label^="Switch to"]')?.getAttribute("aria-label") ?? null,
+}));
+
+export const themeControlMatchesPage = always(() =>
+  theme.current.toggle === null || theme.current.toggle === (theme.current.dark ? "Switch to light mode" : "Switch to dark mode")
+);
+
 const search = extract(({ document }) =>
   Array.from(document.querySelectorAll('[role="combobox"]'), input => {
     const list = document.getElementById(input.getAttribute("aria-controls") ?? "");

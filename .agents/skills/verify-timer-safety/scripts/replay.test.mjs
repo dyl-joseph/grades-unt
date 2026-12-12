@@ -74,16 +74,18 @@ test("an older fallback cleanup cannot end the newer switch", async (t) => {
   assert.equal(classes.contains("theme-switching"), false);
 });
 
-test("reproduces a light request lost while a dark view transition waits to apply", async (t) => {
+test("a queued theme change cannot override a newer request for the current theme", async (t) => {
   installDOM(t);
   const { setDarkTheme } = await loadAppModule("src/lib/theme.ts");
   const updates = [];
   document.startViewTransition = (update) => { updates.push(update); };
 
-  setDarkTheme(true);
-  setDarkTheme(false);
-  for (const update of updates) await update();
-
-  assert.equal(updates.length, 1, "the request for light was discarded before its callback");
-  assert.ok(document.documentElement.classList.contains("dark"), "known finding: the older dark request wins");
+  for (const initialDark of [false, true]) {
+    document.documentElement.classList.toggle("dark", initialDark);
+    setDarkTheme(!initialDark);
+    setDarkTheme(initialDark);
+    assert.ok(updates.length, "a view transition should be pending");
+    for (const update of updates.splice(0)) await update();
+    assert.equal(document.documentElement.classList.contains("dark"), initialDark);
+  }
 });
