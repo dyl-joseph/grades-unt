@@ -14,6 +14,11 @@ updates:
           - "@types/react"
           - "@types/react-dom"
 
+  - package-ecosystem: cargo
+    directory: /unt-grade-distribution/rust
+    schedule:
+      interval: weekly
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

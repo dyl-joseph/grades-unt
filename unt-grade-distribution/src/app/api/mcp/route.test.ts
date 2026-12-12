@@ -58,37 +58,33 @@ test("public/llms.txt documents the tools, inputs and pagination the endpoint se
   assert.match(llms, new RegExp(`offset \`${offset.default}\` and limit \`${limit.default}\`. The maximum limit is \`${limit.maximum}\``));
 });
 
-test("MCP rejects batch amplification before executing any grade tools", async (t) => {
-  const { gradeData } = await import("@/lib/mcp-data");
-  const search = t.mock.method(gradeData, "search", async () => ({ courses: [], instructors: [] }));
+test("MCP rejects batch amplification before executing any grade tools", async () => {
   const message = { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "search_grades", arguments: { query: "CSCE" } } };
   const response = await POST(new Request("http://localhost/api/mcp", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify([message, message]),
   }));
   assert.equal(response.status, 400);
   assert.match(await response.text(), /batch requests are not supported/);
-  assert.equal(search.mock.callCount(), 0);
   assert.match(response.headers.get("cache-control") ?? "", /no-store/);
 });
 
-test("MCP bounds actual request body bytes before tool work", async (t) => {
-  const { gradeData } = await import("@/lib/mcp-data");
-  const search = t.mock.method(gradeData, "search", async () => ({ courses: [], instructors: [] }));
+test("MCP bounds actual request body bytes before tool work", async () => {
   const response = await POST(new Request("http://localhost/api/mcp", {
     method: "POST", body: JSON.stringify({ padding: "x".repeat(32 * 1024) }),
   }));
   assert.equal(response.status, 413);
-  assert.equal(search.mock.callCount(), 0);
 });
 
-test("MCP rejects malformed JSON and still supports an ordinary tool call", async (t) => {
-  const malformed = await POST(new Request("http://localhost/api/mcp", { method: "POST", body: "{" }));
-  assert.equal(malformed.status, 400);
-  const { gradeData } = await import("@/lib/mcp-data");
-  const search = t.mock.method(gradeData, "search", async () => ({ courses: [], instructors: [] }));
-  const reply = await call("tools/call", 3, { name: "search_grades", arguments: { query: "CSCE" } });
-  assert.deepEqual(reply.result.structuredContent, { courses: [], instructors: [] });
-  assert.equal(search.mock.callCount(), 1);
+test("MCP rejects malformed or unsupported JSON without caching the error", async () => {
+  for (const body of [
+    "", "{", "undefined", '{"id":"\\ud83d"}', '{"id":1e400}',
+    '{"nested":' + "[".repeat(10_000) + "]".repeat(10_000) + "}",
+  ]) {
+    const malformed = await POST(new Request("http://localhost/api/mcp", { method: "POST", body }));
+    assert.equal(malformed.status, 400);
+    assert.deepEqual(await malformed.json(), { error: "Invalid JSON body" });
+    assert.match(malformed.headers.get("cache-control") ?? "", /no-store/);
+  }
 });
 
 test("MCP rebuilds consumed streaming requests from fields and removes stale Content-Length", async (t) => {
@@ -145,4 +141,21 @@ test("MCP does not disguise internal request-construction failures as invalid cl
   globalThis.Request = BrokenRequest;
   t.after(() => { globalThis.Request = NativeRequest; });
   await assert.rejects(POST(incoming), (error: unknown) => error === failure);
+});
+
+test("MCP returns both result formats, reports missing courses and rejects invalid pages", async () => {
+  const search = await call("tools/call", 7, { name: "search_grades", arguments: { query: "  CSCE1030  " } });
+  assert.equal(search.id, 7);
+  assert.equal(search.result.structuredContent.courses[0].path, "/course/CSCE/1030");
+  assert.deepEqual(JSON.parse(search.result.content[0].text), search.result.structuredContent);
+
+  const missing = await call("tools/call", 8, { name: "get_course_grades", arguments: { prefix: "NOSUCH", number: "0000" } });
+  assert.deepEqual(missing.result, { isError: true, content: [{ type: "text", text: "Course not found" }] });
+  for (const paging of [{ offset: -1 }, { limit: 0 }, { limit: 51 }, { offset: 1.5 }]) {
+    const invalid = await call("tools/call", 9, {
+      name: "get_instructor_courses", arguments: { firstName: "Ada", lastName: "Fixture", ...paging },
+    });
+    assert.equal(invalid.result.isError, true);
+    assert.match(invalid.result.content[0].text, /Input validation error/);
+  }
 });

@@ -7,7 +7,7 @@ import {
   listInstructors,
   toInstructorSlug,
   type ManifestEntry,
-} from "./encryptedData";
+} from "./manifest";
 
 export const SITE_URL = "https://www.untgrades.app";
 export const SITE_NAME = "UNT Grades";

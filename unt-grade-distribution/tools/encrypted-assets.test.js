@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
+import { GradeData } from "@unt-grades/api";
+import { findInstructorEntries, searchManifestEntries } from "../src/lib/manifest.ts";
 
 const publicDirectory = path.resolve("public");
 const encryptedDirectory = path.join(publicDirectory, "encrypted");
@@ -23,24 +25,21 @@ function assertMetadata(metadata, metadataFile) {
     "string",
     `${metadataFile} must contain an iv string`,
   );
-  assert.ok(metadata.iv.length > 0, `${metadataFile} must contain a non-empty iv`);
+  assert.equal(Buffer.from(metadata.iv, "base64").length, 12, `${metadataFile} IV size`);
   assert.equal(
     typeof metadata.salt,
     "string",
     `${metadataFile} must contain a salt string`,
   );
-  assert.ok(
-    metadata.salt.length > 0,
-    `${metadataFile} must contain a non-empty salt`,
-  );
+  assert.equal(Buffer.from(metadata.salt, "base64").length, 16, `${metadataFile} salt size`);
   assert.equal(
     Number.isInteger(metadata.iterations),
     true,
     `${metadataFile} must contain integer iterations`,
   );
   assert.ok(
-    metadata.iterations > 0,
-    `${metadataFile} iterations must be positive`,
+    metadata.iterations > 0 && metadata.iterations <= 1_000_000,
+    `${metadataFile} PBKDF2 iterations exceed the supported range`,
   );
 }
 
@@ -68,7 +67,7 @@ test("encrypted manifest and static assets stay in sync", async () => {
       "string",
       `manifest entry ${index} must contain an id string`,
     );
-    assert.match(entry.id, /^[^/]+\.bin$/, `invalid manifest id: ${entry.id}`);
+    assert.match(entry.id, /^[a-f0-9]{32}\.bin$/, `invalid manifest id: ${entry.id}`);
     return entry.id;
   });
   const uniqueIds = new Set(ids);
@@ -79,11 +78,11 @@ test("encrypted manifest and static assets stay in sync", async () => {
     const metadataFile = id.replace(/\.bin$/, ".meta.json");
     expectedFiles.add(id);
     expectedFiles.add(metadataFile);
-    assertMetadata(
-      await readJson(path.join(blobsDirectory, metadataFile)),
-      metadataFile,
-    );
-    await readFile(path.join(blobsDirectory, id));
+    const metadata = await readFile(path.join(blobsDirectory, metadataFile));
+    assert.ok(metadata.length <= 4096, `${metadataFile} exceeds the reader limit`);
+    assertMetadata(JSON.parse(metadata.toString("utf8")), metadataFile);
+    const blob = await readFile(path.join(blobsDirectory, id));
+    assert.ok(blob.length > 16 && blob.length <= 1024 * 1024, `${id} ciphertext size`);
   }
 
   const actualFiles = new Set(await readdir(blobsDirectory));
@@ -96,7 +95,6 @@ test("encrypted manifest and static assets stay in sync", async () => {
 
 test("current instructor fan-out remains exact and bounded", async () => {
   const manifest = await readJson(path.join(encryptedDirectory, "manifest.json"));
-  const { findInstructorEntries } = await import("../src/lib/encryptedData.ts");
   const heEntries = findInstructorEntries(manifest, "Yanyan", "He");
 
   assert.equal(heEntries.length, 2, "He,Yanyan must select exactly two current course entries");
@@ -122,4 +120,20 @@ test("current instructor fan-out remains exact and bounded", async () => {
     ...Array.from(entriesByInstructor.values(), (entries) => entries.size * 2),
   );
   assert.ok(worstCaseAssetRequests < 100, `worst current instructor fan-out is ${worstCaseAssetRequests} asset requests`);
+});
+
+test("MCP and browser searches agree on ranking and paths in the deployed manifest", async () => {
+  const manifest = await readJson(path.join(encryptedDirectory, "manifest.json"));
+  const data = new GradeData(encryptedDirectory);
+  for (const query of ["CSCE", "csce 10", "ｍａｔｈ", "english", "SCIENCE", "He", " yanyan he ", "he , ya", "O'", "éa", "zzzzzz"]) {
+    const browser = searchManifestEntries(manifest, query);
+    assert.deepEqual(JSON.parse(await data.search(query)), {
+      courses: browser.courses.map(({ prefix, number, title }) => ({
+        prefix, number, title, path: `/course/${encodeURIComponent(prefix)}/${encodeURIComponent(number)}`,
+      })),
+      instructors: browser.instructors.map(({ id, firstName, lastName }) => ({
+        firstName, lastName, path: `/instructor/${id}`,
+      })),
+    }, query);
+  }
 });

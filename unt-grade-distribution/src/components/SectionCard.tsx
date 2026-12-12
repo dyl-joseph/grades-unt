@@ -5,7 +5,7 @@ import GpaBadge from "./GpaBadge";
 import LazyChart from "./LazyChart";
 import { calculateGPA, formatCount, toChartData, type GradeData } from "@/lib/grades";
 import ShareButton from "./ShareButton";
-import { toInstructorSlug } from "@/lib/encryptedData";
+import { toInstructorSlug } from "@/lib/manifest";
 import { semesterLabel } from "@/lib/semester";
 import type { SpotSummary } from "@/lib/spot";
 import SpotRating from "./SpotRating";

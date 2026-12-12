@@ -10,7 +10,7 @@ case ${SCROLL_INSTALL_BROWSER:-} in
     ;;
 esac
 
-npm run build &
+npm exec --offline -- next build &
 build_pid=$!
 
 install_status=0

@@ -18,11 +18,13 @@ The Next.js app in `unt-grade-distribution/` reads **encrypted static data deplo
 
 ## Checks
 
-Run `scripts/ci-local.sh`. CI runs the same script, plus the Redis and browser suites.
+Install Node 22 or 24, rustup and a C compiler. Run `npm ci --prefix unt-grade-distribution`, then `scripts/ci-local.sh`. The script checks the Rust APIs, Node code and production build.
+
+CI runs the local checks, Redis integration, [standalone load test](unt-grade-distribution/README.md#testing-under-load) and scroll tests on every pull request, merge group and push to `main`. This includes PRs that target another PR's branch. Bombadil runs separately on pull requests and merge groups.
 
 ### Browser checks for every pull request
 
-GitHub Actions runs Bombadil and the Playwright grade journeys on an isolated Linux runner. To reproduce locally with Node 22 or 24, Bash, and Chrome on Linux or Apple silicon, run this from the repository root.
+GitHub Actions runs Bombadil and the Playwright grade journeys on an isolated Linux runner. To reproduce locally with the build tools above, Bash and Chrome on Linux or Apple silicon, run this from the repository root.
 
 ```sh
 npm --prefix unt-grade-distribution run test:bombadil

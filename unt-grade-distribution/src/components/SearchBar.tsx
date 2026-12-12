@@ -3,7 +3,8 @@
 import { Fragment, useState, useEffect, useRef, useCallback, useId } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { useDebounce } from "@/hooks/useDebounce";
-import { fetchManifest, searchManifest, type SearchResult } from "@/lib/encryptedData";
+import { fetchManifest, searchManifest } from "@/lib/encryptedData";
+import type { SearchResult } from "@/lib/manifest";
 
 const MIN_QUERY_LENGTH = 2;
 const DEBOUNCE_MS = 250;

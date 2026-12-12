@@ -5,7 +5,7 @@ import test, { type TestContext } from "node:test";
 import { NextRequest } from "next/server";
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { config, proxy } from "./proxy";
-import { NO_STORE_HEADERS } from "./lib/rate-limit";
+import { NO_STORE_HEADERS } from "./lib/no-store";
 
 function configure(t: TestContext, overrides: Record<string, string | undefined> = {}) {
   const keys = new Set([...Object.keys(process.env).filter((key) => key.startsWith("RATE_LIMIT_")),

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { fetchManifest, toInstructorSlug, type ManifestEntry } from "@/lib/encryptedData";
+import { fetchManifest } from "@/lib/encryptedData";
+import { toInstructorSlug, type ManifestEntry } from "@/lib/manifest";
 
 type SimilarResult =
   | { type: "course"; label: string; detail: string; href: string; score: number }

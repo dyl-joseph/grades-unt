@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { fetchManifest, decryptBlob, ManifestEntry } from "@/lib/encryptedData";
+import { fetchManifest, decryptBlob } from "@/lib/encryptedData";
+import type { ManifestEntry } from "@/lib/manifest";
 
 export default function EncryptedDemoClient() {
   const [manifest, setManifest] = useState<ManifestEntry[] | null>(null);

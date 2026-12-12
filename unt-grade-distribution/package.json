@@ -3,6 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "build:api": "cd rust && napi build --release --no-dts-header --no-const-enum --output-dir ../node_modules/@unt-grades/api -- --locked",
+    "test:rust": "cd rust && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked",
+    "predev": "npm run build:api",
+    "prebuild": "npm run build:api",
+    "pretest": "npm run build:api",
+    "pretest:redis": "npm run build:api",
     "dev": "next dev",
     "build": "next build",
     "encrypt": "node ./tools/encrypt-data.js",
@@ -16,7 +22,8 @@
     "test:e2e": "playwright test",
     "graph": "depcruise src --output-type dot-webpage --output-to dependency-graph.html",
     "graph:mcp": "npm run --silent graph -- --focus src/app/api/mcp --focus-depth 2 --output-to dependency-graph-mcp.html",
-    "test:bombadil": "bash ../.agents/skills/verify-unt-grades/scripts/run.sh --bombadil"
+    "test:bombadil": "bash ../.agents/skills/verify-unt-grades/scripts/run.sh --bombadil",
+    "test:load": "node integration/api-load.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.5.0",
@@ -33,6 +40,7 @@
   },
   "devDependencies": {
     "@antithesishq/bombadil": "0.8.1",
+    "@napi-rs/cli": "3.12.0",
     "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/jsdom": "^30.0.0",

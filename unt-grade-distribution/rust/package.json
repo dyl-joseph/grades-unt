@@ -1,0 +1,5 @@
+{
+  "name": "@unt-grades/api",
+  "private": true,
+  "napi": { "binaryName": "index" }
+}
