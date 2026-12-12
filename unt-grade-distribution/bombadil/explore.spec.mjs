@@ -1,23 +1,47 @@
 import { execFileSync } from "node:child_process";
+import { existsSync, globSync, writeFileSync } from "node:fs";
 import { test, expect } from "@playwright/test";
+import { inspectLayout } from "./layout.ts";
 
-const starts = {
-  home: "/",
-  course: "/course/CSCE/1100",
-  instructor: "/instructor/Fixture%2CAda",
-  compare: "/compare?type=course&a=CSCE:1100",
-  cart: "/cart",
-  search: "/search?query=CSCE%201101",
-  terms: "/terms",
-};
+const starts = [
+  ["home", "", "/", "Grade Explorer"],
+  ["course", "course/[prefix]/[number]", "/course/CSCE/1100", "CSCE 1100 — Verification Algorithms"],
+  ["instructor", "instructor/[id]", "/instructor/Fixture%2CAda", "Ada Fixture"],
+  ["compare", "compare", "/compare?type=course&a=CSCE:1100", "Compare anything in one place."],
+  ["cart", "cart", "/cart", "No saved courses yet"],
+  ["search", "search", "/search?query=CSCE%201101", "No results found"],
+  ["terms", "terms", "/terms", "Terms of Service"],
+];
+if (existsSync("src/app/encrypted-demo/page.tsx")) {
+  starts.push(["demo", "encrypted-demo", "/encrypted-demo", "Encrypted data demo"]);
+}
 
-for (const [name, path] of Object.entries(starts)) {
-  test(`@bombadil explores ${name}`, async ({ baseURL, request }, info) => {
-    await expect(await request.get(path)).toBeOK();
+test("@bombadil every page has a starting URL", () => {
+  const pages = globSync("**/page.tsx", { cwd: "src/app" });
+  expect(starts.map(([, dir]) => dir ? `${dir}/page.tsx` : "page.tsx").sort()).toEqual(pages.sort());
+});
+
+for (const [name, , path, heading] of starts) {
+  test(`@bombadil explores ${name}`, async ({ baseURL, page, viewport }, info) => {
+    const response = await page.goto(path, { waitUntil: "domcontentloaded" });
+    expect(response.ok()).toBe(true);
+    await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Switch to/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Support us on Ko-fi" })).toHaveAttribute("href", /^https:\/\/ko-fi\.com\//);
+    if (name === "terms") {
+      await expect(page.getByRole("link", { name: "chat.untgrades@gmail.com" })).toHaveAttribute("href", "mailto:chat.untgrades@gmail.com");
+    }
+    if (name === "compare") await expect(page.getByRole("heading", { name: /Verification Algorithms/ })).toBeVisible();
+    if (name === "search") await expect(page.getByRole("link", { name: /CSCE 1100/ })).toBeVisible();
+    await expect.poll(() => page.evaluate(inspectLayout)).toEqual({ overflow: 0, blocked: [], clipped: [] });
+
+    await page.close();
     const trace = info.outputPath("bombadil.bin");
     const cli = "./node_modules/.bin/bombadil";
+    const url = new URL(path, baseURL);
     execFileSync(cli, [
-      "browser", "test", new URL(path, baseURL).href, "spec.ts",
+      "browser", "test", url.href, "browser.js",
+      "--width", String(viewport.width), "--height", String(viewport.height),
       "--instrument-javascript", "files", "--headless", "--exit-on-violation",
       "--time-limit", name === "home" ? "40s" : "10s",
       "--output-path", trace,
@@ -25,7 +49,60 @@ for (const [name, path] of Object.entries(starts)) {
     const states = execFileSync(cli, ["trace", "--json", trace], {
       encoding: "utf8", maxBuffer: 64 * 1024 * 1024,
     });
-    expect(states.trim().split("\n").some(line => JSON.parse(line).metadata?.action?.Click),
-      `No clicks recorded for ${path}`).toBe(true);
+    const actions = {};
+    const clicks = new Set();
+    const visited = new Set();
+    let previous;
+    for (const line of states.trim().split("\n")) {
+      const { metadata } = JSON.parse(line);
+      if (!metadata?.state) continue;
+      const { action, state } = metadata;
+      const route = new URL(state.url).pathname;
+      visited.add(route);
+      if (action) {
+        const kind = typeof action === "string" ? action : Object.keys(action)[0];
+        actions[kind] = (actions[kind] ?? 0) + 1;
+      }
+      if (action?.Click && previous === url.pathname) {
+        const target = action.Click.fingerprint;
+        clicks.add(target.accessible_name || target.text_content || target.input_type || target.tag);
+      }
+      previous = route;
+    }
+    const report = { path, viewport, actions, startingPageClicks: [...clicks], visited: [...visited] };
+    writeFileSync(info.outputPath("coverage.json"), JSON.stringify(report, null, 2));
+    console.log(JSON.stringify(report));
+    expect(clicks.size, `No clicks recorded on ${path}`).toBeGreaterThan(0);
   });
 }
+
+test("@layout detects obstructed, truncated and overflowing content", async ({ page }) => {
+  await page.goto("/");
+  const field = page.getByRole("combobox");
+  await expect(field).toBeVisible();
+  await field.evaluate(input => {
+    const { x, y, width, height } = input.getBoundingClientRect();
+    const cover = document.createElement("div");
+    cover.style.cssText = `position:fixed;top:${y}px;left:${x}px;width:${width}px;height:${height}px;z-index:9999`;
+    document.body.append(cover);
+  });
+  const obstructed = await page.evaluate(inspectLayout);
+  expect(obstructed.blocked.join(" ")).toContain("Search courses or instructors");
+  await page.addStyleTag({ content: "h1 { width: 20px; overflow: hidden; white-space: nowrap } body { min-width: 150vw }" });
+  const layout = await page.evaluate(inspectLayout);
+  expect(layout.clipped).toContain("Grade Explorer");
+  expect(layout.overflow).toBeGreaterThan(0);
+});
+
+test("@layout keeps search usable across navigation breakpoints", async ({ page }, info) => {
+  await page.goto("/terms");
+  for (const width of info.project.name === "mobile" ? [320, 639] : [640, 768, 1024]) {
+    await page.setViewportSize({ width, height: 740 });
+    const search = page.getByRole("combobox");
+    await search.fill("Fixture");
+    await expect(page.getByRole("option")).toHaveCount(2);
+    await expect.poll(() => page.evaluate(inspectLayout)).toEqual({ overflow: 0, blocked: [], clipped: [] });
+    await search.press("Escape");
+    await search.clear();
+  }
+});

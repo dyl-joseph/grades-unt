@@ -30,7 +30,11 @@ npm --prefix unt-grade-distribution run test:bombadil
 
 The command installs locked dependencies and Playwright Chromium in a temporary test environment. It encrypts synthetic grades and starts a local server. Set `VERIFY_PORT` if port 3197 is busy. To run one case, append `-- --grep "explores course"`.
 
-Bombadil allows 40 seconds for the home page to accommodate browser startup and 10 seconds for each of the other six starting pages. Each trace must contain a click. The [specification](unt-grade-distribution/bombadil/spec.ts) checks browser errors, grade averages, comparison totals, semester filters, and saved counts. It instruments external JavaScript files because rewriting the inline theme script causes a React hydration error. [Playwright journeys](.agents/skills/verify-unt-grades/tests/journeys.spec.cjs) cover specific outcomes such as copying a link, downloading a PDF, and querying MCP. A random run cannot guarantee every click sequence.
+The [route list](unt-grade-distribution/bombadil/explore.spec.mjs) must cover every App Router page. Each page runs at 390 × 844 and 1280 × 800. Playwright checks the heading and controls before [Bombadil](unt-grade-distribution/bombadil/browser.js) explores the page. The home page gets 40 seconds for browser startup. Other pages get 10 seconds each. Bombadil instruments JavaScript files only because rewriting the inline theme script causes a React hydration error.
+
+The suite checks control visibility, overlap, keyboard selection, comparison modes, and [grade totals](unt-grade-distribution/bombadil/grades.ts) against the encrypted fixture. [Grade journeys](.agents/skills/verify-unt-grades/tests/journeys.spec.cjs) and [edge cases](unt-grade-distribution/bombadil/edges.spec.mjs) verify specific outcomes such as the exported PDF, chart tooltips, and recovery after a failed request.
+
+Each exploration must record a click on its starting page. Download the `bombadil-coverage` artifact to see the actions, starting controls, and routes visited in each run. Random exploration cannot guarantee every interaction or detect every visual defect.
 
 On failure, download the `bombadil-traces` artifact or open the local evidence directory printed at startup. After `npm ci` in `unt-grade-distribution`, run `npx bombadil browser inspect /path/to/bombadil.bin` or `npx playwright show-trace /path/to/trace.zip`.
 

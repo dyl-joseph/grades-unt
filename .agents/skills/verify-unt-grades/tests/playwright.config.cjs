@@ -6,7 +6,11 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invali
 const baseURL = `http://127.0.0.1:${port}`;
 
 module.exports = defineConfig({
-  testMatch: ["journeys.spec.cjs", "explore.spec.mjs"],
+  testMatch: ["journeys.spec.cjs", "explore.spec.mjs", "edges.spec.mjs"],
+  projects: require("node:fs").existsSync("explore.spec.mjs") ? [
+    { name: "desktop", use: { viewport: { width: 1280, height: 800 } } },
+    { name: "mobile", use: { viewport: { width: 390, height: 844 }, colorScheme: "dark", hasTouch: true } },
+  ] : undefined,
   workers: 1,
   timeout: 90_000,
   expect: { timeout: 15_000 },

@@ -124,3 +124,18 @@ test("@compare recovers from a bad link and compares like selections", async ({ 
   await expect(left.getByText(/6 students · GPA 3\.17/)).toBeVisible();
   await expect(right.getByText(/4 students · GPA 2\.50/)).toBeVisible();
 });
+
+test("@charts exposes grade counts and percentages after filtering", async ({ page }) => {
+  await page.goto(course);
+  const chart = page.locator(".recharts-wrapper").first();
+  const firstBar = chart.locator(".recharts-bar-rectangle path").first();
+  await firstBar.hover();
+  await expect(chart.getByText("Count: 3", { exact: true })).toBeVisible();
+  await expect(chart.getByText("Percentage: 37.5%", { exact: true })).toBeVisible();
+  await page.locator("#course-distribution-semester").getByRole("checkbox", { name: "Fall 2025" }).uncheck();
+  await firstBar.hover();
+  await expect(chart.getByText("Percentage: 75%", { exact: true })).toBeVisible();
+  const overall = page.getByLabel("Average GPA: 3.13", { exact: true }).first();
+  await overall.focus();
+  await expect(overall.getByRole("tooltip")).toHaveText("Average GPA");
+});

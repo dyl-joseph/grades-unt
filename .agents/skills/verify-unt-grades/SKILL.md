@@ -28,7 +28,7 @@ Each journey first compares the served manifest, including its random blob IDs, 
 
 ## Drive
 
-Use the [feature map](features/README.md) to select a journey. The full run exercises all five. To focus on one, pass its tag along with the doctor.
+Use the [feature map](features/README.md) to select a journey. Run `npm --prefix unt-grade-distribution run test:bombadil` to include the desktop and mobile explorations and edge cases. Each exploration writes a `coverage.json` beside its binary trace. To focus on one, pass its tag along with the doctor.
 
 ```sh
 .agents/skills/verify-unt-grades/scripts/run.sh --grep '@doctor|@saved'

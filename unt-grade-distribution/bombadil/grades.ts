@@ -1,0 +1,117 @@
+import { always } from "@antithesishq/bombadil";
+import { extract } from "@antithesishq/bombadil/browser";
+
+const algorithms = "CSCE 1100 — Verification Algorithms";
+const algebra = "MATH 1200 — Verification Algebra";
+const sections = [
+  { id: "001", course: algorithms, instructor: "Ada Fixture", term: "Spring 2026", students: 4, points: 15 },
+  { id: "002", course: algorithms, instructor: "Nora Fixture", term: "Fall 2025", students: 4, points: 10 },
+  { id: "003", course: algebra, instructor: "Ada Fixture", term: "Fall 2025", students: 2, points: 4 },
+];
+
+const grades = new Map<string, typeof sections>();
+for (const row of sections) {
+  for (const title of [row.course, row.instructor]) {
+    grades.set(title, [...(grades.get(title) ?? []), row]);
+  }
+}
+
+function totals(rows: typeof sections) {
+  const students = rows.reduce((sum, row) => sum + row.students, 0);
+  const points = rows.reduce((sum, row) => sum + row.points, 0);
+  return { students, gpa: students ? (points / students).toFixed(2) : "N/A" };
+}
+
+const detail = extract(({ document }) => {
+  const heading = document.querySelector("main h1");
+  const distribution = Array.from(document.querySelectorAll("main h2"))
+    .find(h => h.textContent === "Grade Distribution")?.nextElementSibling;
+  const selected = (suffix: string) => Array.from(
+    document.querySelectorAll<HTMLInputElement>(`fieldset[id$="${suffix}"] input:checked`),
+    input => input.closest("label")?.textContent.trim() ?? ""
+  ).filter(label => label !== "All semesters");
+  return {
+    title: heading?.textContent ?? "",
+    overall: heading?.parentElement?.querySelector(".gpa-value")?.textContent ?? "",
+    counts: Array.from(heading?.parentElement?.querySelectorAll("span") ?? [], span => span.textContent),
+    distribution: selected("-distribution-semester"),
+    distributionGpa: distribution?.querySelector(".gpa-value")?.textContent ?? "",
+    distributionCount: distribution?.textContent.match(/(\d+) sections?/)?.[1] ?? "",
+    summary: selected("-summary-semesters"),
+    cards: Array.from(document.querySelectorAll("main .section-card"), card => ({
+      id: card.textContent.match(/Section (\d+)/)?.[1] ?? "",
+      term: card.querySelector(".semester-label")?.textContent ?? "",
+      instructor: card.querySelector("a")?.textContent ?? "",
+      students: Array.from(card.children).find(child => /^\d+ students$/.test(child.textContent))?.textContent ?? "",
+      gpa: card.querySelector(".gpa-value")?.textContent ?? "",
+    })),
+  };
+});
+
+export const overallGpa = always(() => {
+  const { title, overall, counts } = detail.current;
+  const rows = grades.get(title);
+  if (!rows) return true;
+  const { students, gpa } = totals(rows);
+  const courses = new Set(rows.map(row => row.course)).size;
+  const count = rows[0].course === title ? `${students} total students`
+    : `${courses} course${courses === 1 ? "" : "s"} taught`;
+  return overall === gpa && counts.includes(`${rows.length} sections`) && counts.includes(count);
+});
+
+export const distributionMatchesSelection = always(() => {
+  const { title, distribution, distributionGpa, distributionCount } = detail.current;
+  const rows = grades.get(title)?.filter(row => distribution.includes(row.term));
+  return !rows || (distributionGpa === totals(rows).gpa && distributionCount === String(rows.length));
+});
+
+export const sectionsMatchSelection = always(() => {
+  const { title, summary, cards } = detail.current;
+  const rows = grades.get(title)?.filter(row => summary.includes(row.term));
+  return !rows || (cards.length === rows.length && rows.every(row => {
+    const card = cards.find(card => card.id === row.id);
+    return card?.term === row.term && card.instructor === row.instructor.split(" ").reverse().join(", ") &&
+      card.students === `${row.students} students` && card.gpa === totals([row]).gpa;
+  }));
+});
+
+const saved = extract(({ document }) => ({
+  combined: document.querySelector("main h1 + p .gpa-value")?.textContent ?? "",
+  cards: Array.from(document.querySelectorAll('button[aria-label="Remove saved course"]'), button => {
+    const card = button.parentElement;
+    return {
+      title: `${card?.querySelector("h3")?.textContent} — ${card?.querySelector("a p")?.textContent}`,
+      gpa: card?.querySelector(".gpa-value")?.textContent ?? "",
+      counts: Array.from(card?.querySelectorAll("span") ?? [], span => span.textContent),
+    };
+  }),
+}));
+
+export const savedGrades = always(() => {
+  const { cards, combined } = saved.current;
+  if (!cards.length) return true;
+  const titles = new Set(cards.map(card => card.title));
+  const rows = sections.filter(row => titles.has(row.course));
+  return titles.size === cards.length && totals(rows).gpa === combined && cards.every(card => {
+    const course = rows.filter(row => row.course === card.title);
+    const { students, gpa } = totals(course);
+    return course.length > 0 && card.gpa === gpa && card.counts.includes(`${course.length} sections`) &&
+      card.counts.includes(`${students} students`);
+  });
+});
+
+const comparisons = extract(({ document }) =>
+  Array.from(document.querySelectorAll('section:has(input[aria-label$="side search"]) h3'), heading => ({
+    title: heading.textContent,
+    text: heading.nextElementSibling?.textContent ?? "",
+  }))
+);
+
+export const correctComparisons = always(() =>
+  comparisons.current.every(({ title, text }) => {
+    const rows = grades.get(title);
+    if (!rows) return false;
+    const { students, gpa } = totals(rows);
+    return text === `${rows.length} sections · ${students} students · GPA ${gpa}`;
+  })
+);

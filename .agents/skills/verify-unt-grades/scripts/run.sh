@@ -17,7 +17,7 @@ cp "$scripts/../tests"/{playwright.config.cjs,journeys.spec.cjs} .
 npm ci --no-audit --no-fund
 if [[ ${1:-} == --bombadil ]]; then
   shift
-  cp "$app"/bombadil/{explore.spec.mjs,spec.ts} .
+  cp "$app"/bombadil/*.{js,mjs,ts} .
   echo 'nextConfig.devIndicators = false;' >> next.config.ts
   ./node_modules/.bin/playwright install chromium
 fi

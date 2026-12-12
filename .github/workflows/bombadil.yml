@@ -30,3 +30,9 @@ jobs:
           name: bombadil-traces
           path: unt-grade-distribution/build/verification/
           retention-days: 7
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: bombadil-coverage
+          path: unt-grade-distribution/build/verification/**/coverage.json
+          retention-days: 7
