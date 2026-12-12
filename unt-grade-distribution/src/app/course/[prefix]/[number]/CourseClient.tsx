@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { useIsCurrentPath } from "@/hooks/useIsCurrentPath";
 import { aggregateGrades, calculateGPA, formatCount, toChartData, toGradeData } from "@/lib/grades";
 import GpaBadge from "@/components/GpaBadge";
 import SectionCard from "@/components/SectionCard";
@@ -36,6 +37,7 @@ function stableCourseId(prefix: string, number: string) {
 }
 
 export default function CourseClient() {
+  const isCurrentPath = useIsCurrentPath();
   const params = useParams<{ prefix: string; number: string }>();
   const router = useRouter();
   const prefix = (params?.prefix || "").toUpperCase();
@@ -101,7 +103,7 @@ export default function CourseClient() {
     [semesterGroups, visibleSemesterLabels]
   );
 
-  if (loading) {
+  if (loading || !isCurrentPath) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-8" aria-busy="true" aria-live="polite">
         <div className="mb-8 animate-pulse space-y-4">

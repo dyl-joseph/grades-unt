@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useIsCurrentPath } from "@/hooks/useIsCurrentPath";
 import { aggregateGrades, calculateGPA, formatCount, toChartData, toGradeData } from "@/lib/grades";
 import GpaBadge from "@/components/GpaBadge";
 import SectionCard from "@/components/SectionCard";
@@ -16,6 +17,7 @@ import SpotRating from "@/components/SpotRating";
 type SectionWithCourse = Awaited<ReturnType<typeof loadInstructorSections>>[number];
 
 export default function InstructorClient() {
+  const isCurrentPath = useIsCurrentPath();
   const params = useParams<{ id: string }>();
   const slug = params?.id || "";
   const { firstName, lastName } = useMemo(() => fromInstructorSlug(slug), [slug]);
@@ -122,7 +124,7 @@ export default function InstructorClient() {
     return Array.from(map.values());
   }, [visibleSections]);
 
-  if (loading) {
+  if (loading || !isCurrentPath) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-8" aria-busy="true" aria-live="polite">
         <div className="mb-8 animate-pulse space-y-4">
