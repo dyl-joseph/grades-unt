@@ -56,8 +56,8 @@ function transientResponseError(response: Response) {
 type ParsedInstructor = {
   firstName: string;
   lastName: string;
-  normalizedFirstName: string;
-  normalizedLastName: string;
+  fullName: string;
+  shortName: string | null;
   key: string;
 };
 
@@ -118,7 +118,14 @@ function parseInstructorToken(token: unknown): ParsedInstructor | null {
   const normalizedLastName = normalizeText(lastName);
   if (!normalizedFirstName || !normalizedLastName) return null;
 
-  return { firstName, lastName, normalizedFirstName, normalizedLastName, key: `${normalizedLastName},${normalizedFirstName}` };
+  const space = normalizedFirstName.indexOf(" ");
+  return {
+    firstName,
+    lastName,
+    fullName: `${normalizedFirstName} ${normalizedLastName}`,
+    shortName: space < 0 ? null : `${normalizedFirstName.slice(0, space)} ${normalizedLastName}`,
+    key: `${normalizedLastName},${normalizedFirstName}`,
+  };
 }
 
 function instructorTokens(entry: ManifestEntry) {
@@ -285,18 +292,16 @@ export function searchManifestEntries(manifest: ManifestEntry[], q: string) {
     }
 
     for (const instructor of instructors) {
-      const { normalizedLastName: lastOnly, normalizedFirstName: firstOnly } = instructor;
+      const { fullName, shortName, key } = instructor;
+      let score: number;
+      if (fullName === query || shortName === query) score = 120;
+      else if (key.includes(instructorQuery)) score = key.startsWith(instructorQuery) ? 100 : 90;
+      else if (fullName.startsWith(query) || shortName?.startsWith(query)) score = 100;
+      else continue;
 
-      let score = -1;
-      if (instructor.key.includes(instructorQuery)) score = instructor.key.startsWith(instructorQuery) ? 100 : 90;
-      else if (lastOnly.includes(query)) score = lastOnly.startsWith(query) ? 95 : 70;
-      else if (firstOnly.includes(query)) score = firstOnly.startsWith(query) ? 75 : 50;
-
-      if (score < 0) continue;
-
-      const existing = instructorMap.get(instructor.key);
+      const existing = instructorMap.get(key);
       if (!existing || existing.score < score) {
-        instructorMap.set(instructor.key, {
+        instructorMap.set(key, {
           score,
           id: toInstructorSlug(instructor.firstName, instructor.lastName),
           firstName: instructor.firstName,
