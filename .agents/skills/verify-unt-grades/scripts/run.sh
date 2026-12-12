@@ -12,9 +12,12 @@ echo "Evidence: $evidence"
 echo "Scratch: $scratch"
 cd "$scratch"
 cp -R "$app/src" "$app/tools" .
+mkdir rust
+cp -R "$app"/rust/{Cargo.toml,Cargo.lock,build.rs,package.json,rust-toolchain.toml,src} rust/
 cp "$app"/{package.json,package-lock.json,next.config.ts,postcss.config.mjs,tsconfig.json} .
 cp "$scripts/../tests"/{playwright.config.cjs,journeys.spec.cjs} .
 npm ci --no-audit --no-fund
+npm run build:api
 if [[ ${1:-} == --bombadil ]]; then
   shift
   cp "$app"/bombadil/*.{js,mjs,ts} .

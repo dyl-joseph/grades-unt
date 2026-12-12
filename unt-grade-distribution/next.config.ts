@@ -1,10 +1,11 @@
 import type { NextConfig } from "next";
-import { assertVercelRateLimitConfiguration } from "./src/lib/rate-limit";
+import { assertVercelRateLimitConfiguration } from "./src/lib/rate-limit-config";
 
 assertVercelRateLimitConfiguration();
 
 const nextConfig: NextConfig = {
   reactCompiler: true,
+  serverExternalPackages: ["@unt-grades/api"],
   typescript: {
     ignoreBuildErrors: process.env.SCROLL_BUILD_SKIP_TYPECHECK === "1",
   },

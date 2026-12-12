@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { access, readFile } from "node:fs/promises";
 import test from "node:test";
+import { normalizeClientIp } from "@unt-grades/api";
+import { assertVercelRateLimitConfiguration } from "./rate-limit-config";
+import { NO_STORE_HEADERS } from "./no-store";
 import {
-  assertVercelRateLimitConfiguration, checkRequestLimit, clientIdentity, CONSUME_SCRIPT, limitGroup, MemoryLimitStore,
-  NO_STORE_HEADERS, normalizeClientIp, RedisLimitStore, requestBuckets,
+  checkRequestLimit, clientIdentity, CONSUME_SCRIPT, limitGroup, MemoryLimitStore,
+  RedisLimitStore, requestBuckets,
   type Bucket, type LimitStore,
 } from "./rate-limit";
 
@@ -115,6 +118,11 @@ test("Vercel identity ignores spoofed generic forwarding and origin headers", ()
     "origin": "https://unrelated.example",
   }), "mcp", production);
   assert.deepEqual(forged, canonical);
+  const tag = "fec52565aa0cf18f57d7cf5b3ac728503b8992d2d6f7d46da1d1201090902b02";
+  assert.deepEqual(canonical, [
+    bucket(`unt-grades:{${tag}}:mcp:minute`, 60),
+    bucket(`unt-grades:{${tag}}:mcp:hour`, 600, HOUR),
+  ]);
   assert.equal(clientIdentity(clientHeaders(), { ...production, RATE_LIMIT_TRUSTED_IP_HEADER: "x-real-ip" }), "203.0.113.7");
   for (const { key } of forged) {
     assert.equal(key.includes("203.0.113.7"), false);
@@ -396,6 +404,7 @@ test("Redis transport failures, HTTP failures, and malformed JSON fail closed", 
     async () => { throw new Error("network token-secret"); },
     async () => new Response("unavailable", { status: 500 }),
     async () => new Response("not JSON", { status: 200 }),
+    async () => Response.json({ result: [1, 3, 0], extra: "x".repeat(4096) }),
   ];
   for (const fetcher of fetchers) {
     const store = new RedisLimitStore("https://redis.example.test", "token-secret", fetcher);
@@ -408,13 +417,13 @@ test("Redis transport failures, HTTP failures, and malformed JSON fail closed", 
 
 test("Redis rejects malformed result tuples rather than treating them as allowance", async (t) => {
   for (const body of [
-    null, {}, { error: "ERR failed" }, { result: null }, { result: [] },
+    null, {}, [[1, 1, 0]], { error: "ERR failed" }, { result: null }, { result: [] },
     { result: [1, 2] }, { result: [1, 2, 0, 4] }, { result: ["1", 2, 0] },
     { result: [1, "2", 0] }, { result: [2, 0, 0] }, { result: [1, -1, 0] },
     { result: [0, 0, -1] }, { result: [1, null, 0] },
     { result: [1, 1.5, 0] }, { result: [1, Number.MAX_SAFE_INTEGER + 1, 0] },
     { result: [1, 60, 0] }, { result: [1, 61, 0] }, { result: [1, 5, 60_000] }, { result: [0, 5, 60_000] }, { result: [0, 0, 0] },
-    { result: [0, 0, 1.5] },
+    { result: [0, 0, 1.5] }, { result: [0, 0, Number.MAX_SAFE_INTEGER + 1] },
   ]) {
     await t.test(JSON.stringify(body), async () => {
       const store = new RedisLimitStore("https://redis.example.test", "token", async () => Response.json(body));

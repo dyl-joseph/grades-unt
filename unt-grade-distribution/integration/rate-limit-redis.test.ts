@@ -5,8 +5,9 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import test, { after, before } from "node:test";
 import { promisify } from "node:util";
+import { NO_STORE_HEADERS } from "../src/lib/no-store";
 import {
-  checkRequestLimit, NO_STORE_HEADERS, RedisLimitStore, requestBuckets,
+  checkRequestLimit, RedisLimitStore, requestBuckets,
 } from "../src/lib/rate-limit";
 
 const exec = promisify(execFile);

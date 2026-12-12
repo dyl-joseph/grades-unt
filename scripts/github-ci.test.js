@@ -7,8 +7,8 @@ const repoRoot = path.resolve(__dirname, "..");
 const workflowPath = path.join(repoRoot, ".github", "workflows", "ci.yml");
 const workflow = fs.readFileSync(workflowPath, "utf8");
 
-test("GitHub CI runs for pull requests into main", () => {
-  assert.match(workflow, /^on:\n  pull_request:\n    branches:\n      - main/m);
+test("GitHub CI runs on every pull request and merge group, plus pushes to main", () => {
+  assert.match(workflow, /^on:\n  pull_request:\n  merge_group:\n  push:\n    branches:\n      - main\n\n/m);
   assert.doesNotMatch(workflow, /pull_request_target:/);
   assert.doesNotMatch(workflow, /^\s+paths(-ignore)?:/m);
 });
@@ -21,6 +21,7 @@ test("GitHub CI installs the web app before running the local gate", () => {
   assert.match(workflow, /cache-dependency-path: unt-grade-distribution\/package-lock\.json/);
   assert.match(workflow, /run: npm ci --prefix unt-grade-distribution/);
   assert.match(workflow, /run: scripts\/ci-local\.sh/);
+  assert.match(workflow, /run: npm --prefix unt-grade-distribution run test:load/);
 });
 
 test("GitHub CI builds without Vercel production secrets", () => {
@@ -41,6 +42,20 @@ test("GitHub CI executes production Lua against an isolated Redis service", () =
   assert.match(workflow, /REDIS_TEST_CONTAINER: \$\{\{ job\.services\.redis\.id \}\}/);
   assert.match(workflow, /run: npm --prefix unt-grade-distribution run test:redis/);
   assert.doesNotMatch(workflow, /secrets\.(RATE_LIMIT_REDIS|UPSTASH)/);
+});
+
+test("browser jobs receive the compiled addon after npm ci clears node_modules", () => {
+  for (const name of ["chromium-scroll", "firefox-scroll", "browser-scroll"]) {
+    const job = workflow.match(new RegExp(`^  ${name}:\\n(?: {4}.*\\n|\\n)*`, "m"))?.[0];
+    assert.ok(job, `The ${name} job is missing`);
+    assert.match(job, /needs: browser-api/);
+    const install = job.indexOf("npm ci --prefix unt-grade-distribution");
+    const download = job.indexOf("actions/download-artifact");
+    const run = job.indexOf("run test:e2e");
+    assert.ok(install >= 0 && install < download && download < run, name);
+    assert.match(job, /path: unt-grade-distribution\/node_modules\/@unt-grades\/api/);
+    assert.match(job, /SCROLL_PREBUILT_API: "1"/);
+  }
 });
 
 test("GitHub CI prepares the pinned Chromium and Firefox browsers with the fixture build", () => {

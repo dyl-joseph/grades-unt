@@ -5,14 +5,14 @@ description: Verify UNT Grades search, course and instructor details, saved cour
 
 ## Launch
 
-From the repo root, install the Chromium version pinned by the app's Playwright lockfile. Use Node 22 or 24, npm, and Bash.
+From the repo root, install the Chromium version pinned by the app's Playwright lockfile. Use Node 22 or 24, npm, Bash, rustup and a C compiler.
 
 ```sh
 (cd unt-grade-distribution && npm ci && npx playwright install chromium)
 .agents/skills/verify-unt-grades/scripts/run.sh
 ```
 
-The runner copies the working tree's app source, tools, and build configuration to a fresh temporary directory. It installs locked dependencies, encrypts five synthetic sections and two student evaluations with the app's CSV tool, and starts Next.js in development mode at `http://127.0.0.1:3197`. The server uses local rate counters and receives only the fixture data key. No database, Redis service, Supabase credentials, or production key is required.
+The runner copies the working tree's app source, tools, and build configuration to a fresh temporary directory. It installs locked dependencies, compiles the Node-API addon from the Rust sources, encrypts five synthetic sections and two student evaluations with the app's CSV tool, and starts Next.js in development mode at `http://127.0.0.1:3197`. The server uses local rate counters and receives only the fixture data key. No database, Redis service, Supabase credentials, or production key is required.
 
 The doctor passing means the server serves this run's manifest and the browser can decrypt a course. Playwright refuses to reuse an existing server. To run alongside another session, choose a free port with `VERIFY_PORT=3198`. Each run owns its build directory and browser contexts.
 
