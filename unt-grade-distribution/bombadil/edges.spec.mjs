@@ -82,7 +82,7 @@ test("@saved opens a bookmarked course and shares an instructor link", async ({ 
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto(course);
   await page.getByRole("button", { name: "Save bookmark" }).click();
-  await page.getByRole("link", { name: "Saved courses with 1 items" }).click();
+  await page.getByRole("link", { name: "Saved courses with 1 item", exact: true }).click();
   await page.getByRole("link", { name: /CSCE 1100/ }).click();
   await expect(page.getByRole("button", { name: "Remove bookmark" })).toBeVisible();
   const spring = page.locator("section").filter({ hasText: "Section 001" });

@@ -86,7 +86,7 @@ export const savedCountMatchesCart = always(() => {
   const { heading, items, saved } = page.current;
   if (heading !== "Saved Courses" && heading !== "No saved courses yet") return true;
   return (items === 0) === (heading === "No saved courses yet") &&
-    saved.startsWith(`Saved courses with ${items} item`);
+    saved === `Saved courses with ${items} item${items === 1 ? "" : "s"}`;
 });
 export const allSemestersMatchesSelection = always(() =>
   page.current.terms.every(([all, ...terms]) => !terms.length || all === terms.every(Boolean))

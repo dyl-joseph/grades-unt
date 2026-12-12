@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { aggregateGrades, calculateGPA, toChartData, toGradeData } from "@/lib/grades";
+import { aggregateGrades, calculateGPA, formatCount, toChartData, toGradeData } from "@/lib/grades";
 import GpaBadge from "@/components/GpaBadge";
 import SectionCard from "@/components/SectionCard";
 import LazyChart, { preloadGradeChart } from "@/components/LazyChart";
@@ -179,7 +179,7 @@ export default function InstructorClient() {
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ui-muted sm:col-span-2">
           <span className="flex items-center gap-1.5">Overall GPA: <GpaBadge gpa={overallGPA} /></span>
-          <span>{normalizedSections.length} sections</span>
+          <span>{formatCount(normalizedSections.length, "section")}</span>
           <span>{semesterGroups.length} semester{semesterGroups.length !== 1 ? "s" : ""}</span>
           <span>{allCourseCount} course{allCourseCount !== 1 ? "s" : ""} taught</span>
         </div>
@@ -250,7 +250,7 @@ export default function InstructorClient() {
                   </div>
                 </div>
                 <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-ui-muted">
-                  <span>{semesterAggregate.totalEnroll.toLocaleString()} students</span>
+                  <span>{formatCount(semesterAggregate.totalEnroll, "student")}</span>
                 </div>
               </div>
             );

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import GpaBadge from "./GpaBadge";
 import LazyChart from "./LazyChart";
-import { calculateGPA, toChartData, type GradeData } from "@/lib/grades";
+import { calculateGPA, formatCount, toChartData, type GradeData } from "@/lib/grades";
 import ShareButton from "./ShareButton";
 import { toInstructorSlug } from "@/lib/encryptedData";
 import { semesterLabel } from "@/lib/semester";
@@ -61,7 +61,7 @@ export default function SectionCard({
       </div>
       <LazyChart data={chartData} height={200} />
       <div className="mt-2 text-right text-xs text-ui-muted">
-        {section.totalEnroll} students
+        {formatCount(section.totalEnroll, "student")}
       </div>
       {section.spot && <SpotRating spot={section.spot} />}
     </div>

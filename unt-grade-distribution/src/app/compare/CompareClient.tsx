@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { aggregateGrades, calculateGPA, toChartData, toGradeData, type ChartDataPoint } from "@/lib/grades";
+import { aggregateGrades, calculateGPA, formatCount, toChartData, toGradeData, type ChartDataPoint } from "@/lib/grades";
 import GradeChart from "@/components/GradeChart";
 import { useDebounce } from "@/hooks/useDebounce";
 import {
@@ -316,7 +316,7 @@ function ComparePanel({
               <div>
                 <h3 className="text-lg font-semibold text-ui-text">{data.label}</h3>
                 <p className="text-sm text-ui-muted">
-                  {data.summary.sections} sections · {data.summary.students.toLocaleString()} students · GPA {data.summary.gpa === null ? "N/A" : data.summary.gpa.toFixed(2)}
+                  {formatCount(data.summary.sections, "section")} · {formatCount(data.summary.students, "student")} · GPA {data.summary.gpa === null ? "N/A" : data.summary.gpa.toFixed(2)}
                 </p>
               </div>
             </div>

@@ -12,6 +12,10 @@ export const GRADE_ORDER = [
 
 export type GradeCounts = Record<(typeof GRADE_ORDER)[number], number>;
 
+export function formatCount(count: number, label: string): string {
+  return `${count.toLocaleString()} ${label}${count === 1 ? "" : "s"}`;
+}
+
 export const GRADE_COLORS: Record<string, string> = {
   A: "#22c55e",
   B: "#facc15",

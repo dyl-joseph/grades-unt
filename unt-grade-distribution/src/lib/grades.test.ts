@@ -3,10 +3,18 @@ import test from "node:test";
 import {
   aggregateGrades,
   calculateGPA,
+  formatCount,
   gpaColor,
   toChartData,
   toGradeData,
 } from "./grades";
+
+test("counts use singular labels only for one", () => {
+  assert.equal(formatCount(0, "item"), "0 items");
+  assert.equal(formatCount(1, "section"), "1 section");
+  assert.equal(formatCount(1, "total student"), "1 total student");
+  assert.equal(formatCount(2, "student"), "2 students");
+});
 
 const emptyGrades = {
   gradeA: 0,

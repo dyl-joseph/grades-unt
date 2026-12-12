@@ -3,6 +3,10 @@ import { extract } from "@antithesishq/bombadil/browser";
 
 const algorithms = "CSCE 1100 — Verification Algorithms";
 const algebra = "MATH 1200 — Verification Algebra";
+
+function count(n: number, label: string) {
+  return `${n} ${label}${n === 1 ? "" : "s"}`;
+}
 const sections = [
   { id: "001", course: algorithms, instructor: "Ada Fixture", term: "Spring 2026", students: 4, points: 15 },
   { id: "002", course: algorithms, instructor: "Nora Fixture", term: "Fall 2025", students: 4, points: 10 },
@@ -42,7 +46,7 @@ const detail = extract(({ document }) => {
       id: card.textContent.match(/Section (\d+)/)?.[1] ?? "",
       term: card.querySelector(".semester-label")?.textContent ?? "",
       instructor: card.querySelector("a")?.textContent ?? "",
-      students: Array.from(card.children).find(child => /^\d+ students$/.test(child.textContent))?.textContent ?? "",
+      students: Array.from(card.children).find(child => /^\d+ students?$/.test(child.textContent))?.textContent ?? "",
       gpa: card.querySelector(".gpa-value")?.textContent ?? "",
     })),
   };
@@ -54,9 +58,8 @@ export const overallGpa = always(() => {
   if (!rows) return true;
   const { students, gpa } = totals(rows);
   const courses = new Set(rows.map(row => row.course)).size;
-  const count = rows[0].course === title ? `${students} total students`
-    : `${courses} course${courses === 1 ? "" : "s"} taught`;
-  return overall === gpa && counts.includes(`${rows.length} sections`) && counts.includes(count);
+  const total = rows[0].course === title ? count(students, "total student") : `${count(courses, "course")} taught`;
+  return overall === gpa && counts.includes(count(rows.length, "section")) && counts.includes(total);
 });
 
 export const distributionMatchesSelection = always(() => {
@@ -71,7 +74,7 @@ export const sectionsMatchSelection = always(() => {
   return !rows || (cards.length === rows.length && rows.every(row => {
     const card = cards.find(card => card.id === row.id);
     return card?.term === row.term && card.instructor === row.instructor.split(" ").reverse().join(", ") &&
-      card.students === `${row.students} students` && card.gpa === totals([row]).gpa;
+      card.students === count(row.students, "student") && card.gpa === totals([row]).gpa;
   }));
 });
 
@@ -95,8 +98,8 @@ export const savedGrades = always(() => {
   return titles.size === cards.length && totals(rows).gpa === combined && cards.every(card => {
     const course = rows.filter(row => row.course === card.title);
     const { students, gpa } = totals(course);
-    return course.length > 0 && card.gpa === gpa && card.counts.includes(`${course.length} sections`) &&
-      card.counts.includes(`${students} students`);
+    return course.length > 0 && card.gpa === gpa && card.counts.includes(count(course.length, "section")) &&
+      card.counts.includes(count(students, "student"));
   });
 });
 
@@ -112,6 +115,6 @@ export const correctComparisons = always(() =>
     const rows = grades.get(title);
     if (!rows) return false;
     const { students, gpa } = totals(rows);
-    return text === `${rows.length} sections · ${students} students · GPA ${gpa}`;
+    return text === `${count(rows.length, "section")} · ${count(students, "student")} · GPA ${gpa}`;
   })
 );

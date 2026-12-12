@@ -54,7 +54,7 @@ test("@grades filters semesters and follows instructor and course links", async 
 test("@saved persists a bookmark, exports its PDF and removes the course", async ({ page }, info) => {
   await page.goto(coursePath);
   await page.getByRole("button", { name: "Save bookmark" }).click();
-  await page.getByRole("link", { name: "Saved courses with 1 items" }).click();
+  await page.getByRole("link", { name: "Saved courses with 1 item", exact: true }).click();
   await expect(page).toHaveURL(/\/cart$/);
   await page.reload();
   await expect(page.getByRole("heading", { name: "CSCE 1100" })).toBeVisible();
