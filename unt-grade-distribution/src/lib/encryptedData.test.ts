@@ -8,6 +8,7 @@ import {
   loadCourseByCode,
   loadInstructorSections,
   searchManifest,
+  searchManifestEntries,
   type EncryptedCourse,
   type EncryptedSection,
   type ManifestEntry,
@@ -201,6 +202,23 @@ test("a missing blob does not mask a metadata rate limit", async (t) => {
   await assert.rejects(decryptBlob("missing.bin", passphrase), {
     message: "Too many course data requests. Please try again in 10 seconds.",
   });
+});
+
+test("instructor search accepts first and last names with or without middle names", () => {
+  const manifest = [{
+    id: "course.bin",
+    tokens: ["CSCE 1010", "TEST", "Doe,Jane", "De Leon,Ana Maria", "Todd,Christopher Patrick", "Assaf,Christopher Todd"],
+    preview: { prefix: "CSCE", number: "1010", title: "TEST" },
+  }];
+  const ids = (query: string) => searchManifestEntries(manifest, query).instructors.map(({ id }) => id);
+
+  assert.deepEqual(ids("Doe"), ["Doe%2CJane"]);
+  assert.deepEqual(ids("Jane Doe"), ["Doe%2CJane"]);
+  assert.deepEqual(ids("  JANE   do "), ["Doe%2CJane"]);
+  assert.deepEqual(ids("Ana De Leon"), ["De%20Leon%2CAna%20Maria"]);
+  assert.deepEqual(ids("Ana Maria De Leon"), ["De%20Leon%2CAna%20Maria"]);
+  assert.deepEqual(ids("Christopher Todd"), ["Todd%2CChristopher%20Patrick", "Assaf%2CChristopher%20Todd"]);
+  assert.deepEqual(ids("Jane Todd"), []);
 });
 
 test("static search and instructor loading stay exact, bounded, and concurrent", async (t) => {
