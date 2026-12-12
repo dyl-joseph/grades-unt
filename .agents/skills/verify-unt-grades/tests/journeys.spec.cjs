@@ -77,6 +77,7 @@ test("@saved persists bookmarks, exports every grade and removes individual cour
     "MUSI 1300", "Verification Ensemble", "N/A", "1", "4", "0%", "0%", "0%", "0%", "0%", "25%", "25%", "25%", "25%",
   ]);
   await page.getByRole("button", { name: "Remove saved course" }).first().click();
+  await expect(page.getByRole("link", { name: "Saved courses with 1 item", exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("heading", { name: "MUSI 1300" })).toBeVisible();
   await expect(page.getByText(/Combined GPA/)).toHaveCount(0);

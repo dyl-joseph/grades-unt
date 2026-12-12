@@ -28,6 +28,26 @@ test("@preferences honors the latest system preference while a theme change is q
   await expect(toggle).toBeVisible();
 });
 
+test("@preferences reports blocked clipboard access and retries the same link", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto(course);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+    document.execCommand = () => false;
+  });
+  await page.getByRole("button", { name: "Share", exact: true }).first().click();
+  const retry = page.getByRole("button", { name: "Copy failed", exact: true });
+  await expect(retry).toBeVisible();
+  await expect(page.locator("textarea")).toHaveCount(0);
+  await page.evaluate(() => {
+    delete navigator.clipboard;
+    delete document.execCommand;
+  });
+  await retry.click();
+  await expect(page.getByText("Copied!", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(page.url());
+});
+
 test("@search wraps keyboard selection, dismisses and searches by first name", async ({ page }) => {
   await page.goto("/");
   const search = page.getByRole("combobox");
@@ -93,6 +113,20 @@ test("@search keeps late results dismissed until the user returns", async ({ pag
   await search.click();
   await option.click();
   await expect(page.getByRole("heading", { name: courseHeading })).toBeVisible();
+});
+
+test("@search follows an instructor correction and omits the name from search logs", async ({ page }) => {
+  await page.route("https://chromedino.com/**", route => route.abort());
+  await page.goto("/search?query=Fixtur");
+  await page.getByRole("link", { name: /Fixture, Ada/ }).click();
+  await expect(page.getByRole("heading", { name: "Ada Fixture" })).toBeVisible();
+  const logged = page.waitForRequest(request => new URL(request.url()).pathname === "/api/search-log");
+  await page.getByRole("combobox").fill("Nora");
+  await page.getByRole("option", { name: "Fixture, Nora" }).click();
+  const payload = (await logged).postDataJSON();
+  expect(payload).toMatchObject({ searchKind: "instructor", source: "site" });
+  expect(JSON.stringify(payload)).not.toMatch(/Nora|Fixture/i);
+  await expect(page.getByRole("heading", { name: "Nora Fixture" })).toBeVisible();
 });
 
 test("@grades recovers from missing courses and instructors", async ({ page }) => {
@@ -165,6 +199,7 @@ test("@grades counts non-letter enrollments without treating them as failing gra
   await expect(overview.getByLabel("Average GPA: N/A")).toBeVisible();
   await page.getByRole("button", { name: "Save bookmark" }).click();
   await page.getByRole("link", { name: "Saved courses with 1 item", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Saved Courses", exact: true })).toBeVisible();
   await expect(page.getByText("1 section", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Average GPA: N/A")).toBeVisible();
   await expect(page.getByText(/Combined GPA/)).toHaveCount(0);
@@ -194,6 +229,27 @@ test("@saved opens a bookmarked course and shares an instructor link", async ({ 
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
     new URL("/instructor/Fixture%2CAda", page.url()).href
   );
+});
+
+test("@saved recovers from damaged storage and preserves valid bookmarks", async ({ page }) => {
+  await page.goto(course);
+  await page.getByRole("button", { name: "Save bookmark" }).click();
+  await page.getByRole("link", { name: "Saved courses with 1 item", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "CSCE 1100" })).toBeVisible();
+  await page.evaluate(() => {
+    const key = "unt-grades-saved-courses";
+    const stored = JSON.parse(localStorage.getItem(key));
+    localStorage.setItem(key, JSON.stringify([null, { prefix: "MISSING" }, ...stored]));
+  });
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "CSCE 1100" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove saved course" })).toHaveCount(1);
+  await page.evaluate(() => localStorage.setItem("unt-grades-saved-courses", "{"));
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "No saved courses yet" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Download PDF" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Browse Courses" }).click();
+  await expect(page.getByRole("heading", { name: "Grade Explorer" })).toBeVisible();
 });
 
 test("@compare recovers from a bad link and compares like selections", async ({ page }) => {
