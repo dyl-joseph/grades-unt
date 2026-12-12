@@ -44,7 +44,7 @@
     "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/jsdom": "^30.0.0",
-    "@types/node": "^20.19.43",
+    "@types/node": "^26.6.11",
     "@types/pngjs": "^6.0.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
