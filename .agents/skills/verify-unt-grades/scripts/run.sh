@@ -15,6 +15,12 @@ cp -R "$app/src" "$app/tools" .
 cp "$app"/{package.json,package-lock.json,next.config.ts,postcss.config.mjs,tsconfig.json} .
 cp "$scripts/../tests"/{playwright.config.cjs,journeys.spec.cjs} .
 npm ci --no-audit --no-fund
+if [[ ${1:-} == --bombadil ]]; then
+  shift
+  cp "$app"/bombadil/{explore.spec.mjs,spec.ts} .
+  echo 'nextConfig.devIndicators = false;' >> next.config.ts
+  ./node_modules/.bin/playwright install chromium
+fi
 mkdir -p prisma/data
 cat > prisma/data/fixture.csv <<'CSV'
 COURSE NAME,SECTION NUMBER,TEACHER NAME,YEAR,TERM,A,B,C,D,F,P,NP,W,I

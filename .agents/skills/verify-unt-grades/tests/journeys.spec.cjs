@@ -38,9 +38,15 @@ test("@grades filters semesters and follows instructor and course links", async 
   await expect(page.getByText("Section 002", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Section 001", { exact: true })).toBeVisible();
   await expect(page.locator("#course-distribution-semester").getByRole("checkbox", { name: "Fall 2025" })).toBeChecked();
+  await page.locator("#course-distribution-semester").getByRole("checkbox", { name: "Fall 2025" }).uncheck();
+  await expect(page.getByRole("heading", { name: "Grade Distribution" }).locator("..")).toContainText("3.75");
   await page.getByRole("link", { name: "Fixture, Ada" }).click();
   await expect(page.getByRole("heading", { name: "Ada Fixture" })).toBeVisible();
   await expect(page.getByRole("link", { name: "CSCE 1100" })).toBeVisible();
+  await page.locator("#instructor-summary-semesters").getByRole("checkbox", { name: "Spring 2026" }).uncheck();
+  await expect(page.getByRole("link", { name: "CSCE 1100" })).toHaveCount(0);
+  await page.locator("#instructor-distribution-semester").getByRole("checkbox", { name: "All semesters" }).uncheck();
+  await expect(page.getByText("0 sections", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "MATH 1200" }).click();
   await expect(page.getByRole("heading", { name: "MATH 1200 — Verification Algebra" })).toBeVisible();
 });
@@ -75,6 +81,14 @@ test("@compare compares a preselected course with an instructor", async ({ page 
   await expect(page.getByRole("heading", { name: "Ada Fixture" })).toBeVisible();
   await expect(page.getByText(/2 sections · 8 students · GPA 3\.13/)).toBeVisible();
   await expect(page.getByText(/2 sections · 6 students · GPA 3\.17/)).toBeVisible();
+
+  const right = page.locator("section").filter({ has: page.getByRole("textbox", { name: "Right side search" }) });
+  await right.getByRole("button", { name: "Clear" }).click();
+  await expect(right.getByRole("heading", { name: "Ada Fixture" })).toHaveCount(0);
+  await right.getByRole("button", { name: "Courses", exact: true }).click();
+  await expect(right.getByRole("heading", { name: "Compare courses" })).toBeVisible();
+  await right.getByRole("button", { name: "Professors", exact: true }).click();
+  await expect(right.getByRole("heading", { name: "Compare professors" })).toBeVisible();
 
   await page.goto("/instructor/Fixture%2CAda");
   await page.getByRole("link", { name: "Compare", exact: true }).click();
@@ -121,4 +135,66 @@ test("@mcp lists tools and reads course and instructor grades over HTTP", async 
   expect(grades.structuredContent.sections).toHaveLength(1);
   const instructor = await rpc("tools/call", { name: "get_instructor_courses", arguments: { firstName: "Ada", lastName: "Fixture" } });
   expect(instructor.structuredContent.courses.map(course => course.path).sort()).toEqual([coursePath, "/course/MATH/1200"]);
+});
+
+test("@navigation follows terms, search suggestions and recovery links", async ({ page }) => {
+  await page.route("https://chromedino.com/**", route => route.abort());
+  await page.goto("/");
+  await page.getByRole("link", { name: "Terms of Service" }).click();
+  await expect(page.getByRole("heading", { name: "Terms of Service" })).toBeVisible();
+  await page.getByRole("link", { name: "UNT Grades" }).click();
+  const search = page.getByRole("combobox", { name: "Search courses or instructors" });
+  await expect(page.getByRole("heading", { name: "Grade Explorer" })).toBeVisible();
+  await search.fill("CSCE 1101");
+  await expect(page.getByText(/No matching courses/)).toBeVisible();
+  await search.press("Enter");
+  await expect(page.getByRole("heading", { name: "No results found" })).toBeVisible();
+  await page.getByRole("link", { name: /CSCE 1100/ }).click();
+  await expect(page.getByRole("heading", { name: courseHeading })).toBeVisible();
+  await page.goBack();
+  await page.getByRole("link", { name: "Back to search" }).click();
+  await expect(page.getByRole("heading", { name: "Grade Explorer" })).toBeVisible();
+  await page.goto("/missing-page");
+  await page.getByRole("link", { name: "Back to Home" }).click();
+  await expect(page.getByRole("heading", { name: "Grade Explorer" })).toBeVisible();
+});
+
+test("@preferences switches themes and copies the course URL", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto(coursePath);
+  await page.getByRole("button", { name: "Switch to dark mode" }).click();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await page.getByRole("button", { name: "Switch to light mode" }).click();
+  await expect(page.locator("html")).not.toHaveClass(/dark/);
+  await page.getByRole("button", { name: "Share", exact: true }).first().click();
+  await expect(page.getByText("Copied!", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(page.url());
+});
+
+test("@saved toggles bookmarks and clears multiple courses", async ({ page }) => {
+  await page.goto(coursePath);
+  const save = page.getByRole("button", { name: "Save bookmark" });
+  await save.click();
+  await page.getByRole("button", { name: "Remove bookmark" }).click();
+  await save.click();
+  await page.goto("/course/MATH/1200");
+  await save.click();
+  await page.getByRole("link", { name: "Saved courses with 2 items" }).click();
+  await expect(page.getByText(/Combined GPA/)).toContainText("2.90");
+  await page.getByRole("button", { name: "Clear All" }).click();
+  await page.reload();
+  await page.getByRole("link", { name: "Browse Courses" }).click();
+  await expect(page.getByRole("heading", { name: "Grade Explorer" })).toBeVisible();
+});
+
+test("@demo decrypts the fixture with the local passphrase", async ({ page }) => {
+  test.skip(!require("node:fs").existsSync("src/app/encrypted-demo/page.tsx"), "Demo route is absent");
+  const manifest = page.waitForResponse(response => response.url().endsWith("/encrypted/manifest.json"));
+  await page.goto("/encrypted-demo");
+  await manifest;
+  await page.getByLabel("Passphrase").fill("verify-local");
+  await page.getByLabel("Search token").fill("CSCE");
+  await page.getByRole("button", { name: "Search & Decrypt" }).click();
+  await expect(page.locator("pre")).toContainText("Verification Algorithms");
 });

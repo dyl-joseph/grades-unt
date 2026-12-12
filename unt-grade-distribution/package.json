@@ -15,7 +15,8 @@
     "test:redis": "node --import tsx --test integration/rate-limit-redis.test.ts",
     "test:e2e": "playwright test",
     "graph": "depcruise src --output-type dot-webpage --output-to dependency-graph.html",
-    "graph:mcp": "npm run --silent graph -- --focus src/app/api/mcp --focus-depth 2 --output-to dependency-graph-mcp.html"
+    "graph:mcp": "npm run --silent graph -- --focus src/app/api/mcp --focus-depth 2 --output-to dependency-graph-mcp.html",
+    "test:bombadil": "bash ../.agents/skills/verify-unt-grades/scripts/run.sh --bombadil"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.5.0",
@@ -31,6 +32,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@antithesishq/bombadil": "0.8.1",
     "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/jsdom": "^30.0.0",
