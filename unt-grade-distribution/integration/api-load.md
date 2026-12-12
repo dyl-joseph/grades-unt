@@ -1,6 +1,6 @@
 # Grade API load check
 
-The median warm course lookup fell from **68.7 ms to 8.9 ms** in five local rounds with 16 concurrent clients. Each build handled 4,000 measured requests, all with the expected responses, 4,000 quota checks and 800 search inserts. The test used local services. It cannot predict a production traffic ceiling.
+The median warm course lookup fell from **71.6 ms to 8.2 ms** in five local rounds with 16 concurrent clients. Each build handled 4,000 measured requests, all with the expected responses, 4,000 quota checks and 800 search inserts. The test used local services. It cannot predict a production traffic ceiling.
 
 ## Reproduce
 
@@ -18,17 +18,29 @@ Each server handled 32 warm-up requests. Each subsequent round ran the baseline 
 
 | Request | Count per round | Original | Rust |
 | --- | ---: | --- | --- |
-| Same course, alternating pages | 128 | 71.2, 71.5, 60.7, 68.7, 63.6 | 13.6, 8.9, 7.8, 7.7, 9.2 |
-| Previously unread courses | 32 | 74.4, 69.3, 70.6, 74.6, 78.6 | 58.8, 57.8, 58.9, 59.1, 62.2 |
-| Catalog search | 160 | 18.9, 15.6, 16.7, 15.0, 16.9 | 11.3, 7.9, 10.4, 7.2, 8.2 |
-| Instructor page | 160 | 11.5, 9.3, 10.9, 8.8, 13.1 | 10.6, 7.5, 10.2, 7.2, 8.1 |
-| Search log | 160 | 8.0, 7.0, 7.1, 6.2, 7.5 | 7.6, 7.4, 8.2, 6.7, 7.8 |
-| Protected blob | 160 | 4.4, 3.1, 3.5, 3.0, 3.6 | 4.0, 3.1, 4.4, 3.0, 3.2 |
+| Same course, alternating pages | 128 | 75.4, 72.2, 67.0, 70.0, 71.6 | 13.7, 8.7, 8.2, 7.7, 6.5 |
+| Previously unread courses | 32 | 76.2, 93.2, 73.7, 78.8, 77.5 | 59.0, 57.3, 58.9, 59.0, 59.0 |
+| Catalog search | 160 | 19.0, 15.3, 15.5, 14.8, 14.1 | 11.6, 7.5, 7.1, 6.9, 6.9 |
+| Instructor page | 160 | 11.8, 9.8, 9.2, 8.6, 8.7 | 10.2, 7.7, 6.9, 6.7, 6.8 |
+| Search log | 160 | 8.5, 7.2, 6.8, 6.9, 6.4 | 7.5, 7.5, 6.7, 6.8, 6.2 |
+| Protected blob | 160 | 4.2, 3.3, 3.1, 2.9, 2.8 | 4.3, 3.2, 3.2, 2.9, 2.9 |
 
 ## What limited the run
 
 Separate CPU profiles showed the original server deriving 128 keys for 128 warm requests and using about four cores. The new store reuses authenticated course data. Its warm run kept the Node event loop busy while the client used about a quarter of a core. Much of the gain comes from avoiding repeated decryption. The test changes the implementation and cache together.
 
-Warm throughput rose from a median 218 requests per second (207–240) to 1,644 (1,081–2,003). For previously unread courses the median of the five p99s fell from 104.2 ms (82.7–131.6) to 67.2 ms (64.0–69.0). With 32 cold samples per round, p99 is the slowest request in that round. Instructor, logging and blob latency ranges overlapped, so this run cannot establish a speed change for them.
+Warm throughput rose from a median 206 requests per second (195–210) to 1,661 (1,075–2,297). For previously unread courses the median of the five p99s fell from 124.1 ms (105.9–143.3) to 65.0 ms (63.7–68.5). With 32 cold samples per round, p99 is the slowest request in that round. Instructor, logging and blob latency ranges overlapped, so this run cannot establish a speed change for them.
 
 The final untimed check calls the native reader directly. It requires every page to succeed on the first attempt when 1,024 callers request one cold course and when 512 callers request 160 cold courses.
+
+## Overload behavior
+
+Each store limits pending cold callers to 4,096, enough for one request per course in the 3,664-entry manifest. Four workers decrypt at a time. A full queue or a 30-second wait returns a retryable tool error. The [store tests](../rust/src/store.rs) exercise both cases with a paused clock and check that another read can proceed afterward.
+
+In a separate local stress test, one course was warm and the other 3,663 synthetic courses all loaded on the first try, both with 512 callers and with all 3,663 at once. Sending 6,144 concurrent reads exceeded the limit. Of those, 4,104 completed and 2,040 needed a retry. All retries succeeded at a concurrency of 64. These calls went directly to the native reader and are excluded from the HTTP timings above.
+
+## Memory checks
+
+A separate run repeated the HTTP workload for 200 rounds, stopping the cold batches after round five. All 153,760 measured requests succeeded. After forcing garbage collection every five rounds, the server's resident memory ranged from 336 to 407 MB. The last six samples stayed between 347 and 349 MB. These samples include Next.js and the native addon. They cannot rule out a slow leak.
+
+Two local AddressSanitizer builds exercised the same 102 API tests, 20,000 generated inputs and both native bursts. One instrumented Rust and its standard library, excluding the macOS module registration pointers. The other instrumented the crypto library's C code. Neither run instrumented Node itself or assembly.
