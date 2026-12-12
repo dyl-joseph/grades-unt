@@ -24,6 +24,9 @@ jobs:
           cache: npm
           cache-dependency-path: unt-grade-distribution/package-lock.json
       - run: npm --prefix unt-grade-distribution run test:bombadil
+      - name: Summarize recorded browser actions
+        if: always()
+        run: node scripts/bombadil-summary.js >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
@@ -35,4 +38,5 @@ jobs:
         with:
           name: bombadil-coverage
           path: unt-grade-distribution/build/verification/**/coverage.json
+          if-no-files-found: error
           retention-days: 7

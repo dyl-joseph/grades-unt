@@ -74,4 +74,18 @@ test("Bombadil runs on every pull request and retains failure evidence", () => {
   assert.match(bombadil, /run: npm --prefix unt-grade-distribution run test:bombadil/);
   assert.doesNotMatch(bombadil, /continue-on-error|pull_request_target/);
   assert.match(bombadil, /uses: actions\/upload-artifact@v\d+\n +if: failure\(\)/);
+  assert.match(bombadil, /node scripts\/bombadil-summary\.js >> "\$GITHUB_STEP_SUMMARY"/);
+  assert.match(bombadil, /name: bombadil-coverage[\s\S]+if-no-files-found: error/);
+});
+
+test("Bombadil summary counts actions across traces and exposes missing clicks", () => {
+  const { summarize } = require("./bombadil-summary");
+  const report = { path: "/", viewport: { width: 390, height: 844 }, visited: ["/", "/terms"] };
+  const summary = summarize([
+    { ...report, startingPageClicks: ["Search | choose"], actions: { Click: 3, TypeText: 2, PressKey: 1, ScrollUp: 1, ScrollDown: 2 } },
+    { ...report, startingPageClicks: [], actions: { Wait: 100 } },
+  ]);
+  assert.match(summary, /2 traces recorded 3 clicks across 2 distinct paths/);
+  assert.ok(summary.includes("390 × 844 | 3 | 2 | 1 | 3 | Search &#124; choose"));
+  assert.ok(summary.includes("0 | 0 | 0 | 0 | No click recorded"));
 });

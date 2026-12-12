@@ -34,7 +34,7 @@ The [route list](unt-grade-distribution/bombadil/explore.spec.mjs) must cover ev
 
 The suite checks control visibility, overlap, keyboard selection, comparison modes, [grade totals and student evaluations](unt-grade-distribution/bombadil/grades.ts) against the encrypted fixture. Additional starting URLs exercise non-letter grades, mixed enrollments and instructor comparisons. [Grade journeys](.agents/skills/verify-unt-grades/tests/journeys.spec.cjs) and [edge cases](unt-grade-distribution/bombadil/edges.spec.mjs) verify specific outcomes such as the exported PDF, chart tooltips, and recovery after a failed request.
 
-Each exploration must record at least two clicks, including one on its starting page. Download the `bombadil-coverage` artifact to see the actions, starting controls, and routes visited in each run. Random exploration cannot guarantee every interaction or detect every visual defect.
+Each exploration must record at least two clicks, including one on its starting page. The GitHub Actions summary shows the controls clicked and action counts at each width. Download `bombadil-coverage` for the individual reports and visited routes. Random exploration cannot guarantee every interaction or detect every visual defect.
 
 On failure, download the `bombadil-traces` artifact or open the local evidence directory printed at startup. After `npm ci` in `unt-grade-distribution`, run `npx bombadil browser inspect /path/to/bombadil.bin` or `npx playwright show-trace /path/to/trace.zip`.
 
