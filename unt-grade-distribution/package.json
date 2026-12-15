@@ -41,7 +41,7 @@
   "devDependencies": {
     "@antithesishq/bombadil": "0.8.1",
     "@napi-rs/cli": "3.12.0",
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.11",
