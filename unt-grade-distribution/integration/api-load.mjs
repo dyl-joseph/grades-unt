@@ -106,14 +106,14 @@ async function listen(server) {
   return server.address().port;
 }
 
-async function launch(cwd, base, label) {
+async function launch(cwd, base, label, limits) {
   const socket = tcpServer();
   const port = await listen(socket);
   await new Promise(resolve => socket.close(resolve));
   const child = spawn(process.execPath, ["server.js"], {
     cwd, stdio: ["ignore", 2, 2], env: {
       ...env, PORT: String(port), NODE_EXTRA_CA_CERTS: join(scratch, "cert.pem"),
-      RATE_LIMIT_TRUSTED_IP_HEADER: "x-client-ip", RATE_LIMIT_REDIS_REST_URL: base + "/redis",
+      ...limits, RATE_LIMIT_TRUSTED_IP_HEADER: "x-client-ip", RATE_LIMIT_REDIS_REST_URL: base + "/redis",
       RATE_LIMIT_REDIS_REST_TOKEN: "local", SUPABASE_URL: base, SUPABASE_SERVICE_ROLE_KEY: "local",
     },
   });
@@ -183,6 +183,20 @@ async function grades(url, i, number) {
   assert.equal(result.nextOffset, i % 2 ? null : 1);
 }
 
+async function checkDefaultLimits(runtime, base) {
+  const before = charges;
+  const { url } = await launch(runtime, base, "memory", { RATE_LIMIT_MANIFEST_PER_MINUTE: "3" });
+  const responses = await Promise.all(Array.from({ length: clients }, (_, i) =>
+    fetch(url + "/encrypted/manifest.json?v=" + i, { headers, method: "HEAD" })));
+  assert.equal(responses.filter(response => response.status === 200).length, 3);
+  for (const response of responses.filter(response => response.status !== 200)) {
+    assert.equal(response.status, 429);
+    assert.ok(Number(response.headers.get("retry-after")) > 0);
+    assert.match(response.headers.get("cache-control"), /no-store/);
+  }
+  assert.equal(charges, before, "default limits must ignore configured Redis credentials");
+}
+
 async function checkColdBurst(runtime) {
   const { GradeData } = createRequire(join(runtime, "server.js"))("@unt-grades/api");
   const data = new GradeData(join(runtime, "public/encrypted"));
@@ -207,7 +221,7 @@ try {
   const blob = manifest.find(entry => entry.preview.prefix === "LOAD").id;
   const expected = readFileSync(join(scratch, "encrypted/blobs", blob));
   for (const [label, cwd] of builds) {
-    const target = await launch(cwd, base, label);
+    const target = await launch(cwd, base, label, { RATE_LIMIT_STORE: "redis" });
     targets.push(target);
     console.error(label, "server PID", target.pid);
     const data = await fetch(target.url + "/encrypted/manifest.json", { headers });
@@ -248,6 +262,7 @@ try {
       }, round);
     }
   }
+  await checkDefaultLimits(builds.at(-1)[1], base);
   await checkColdBurst(builds.at(-1)[1]);
 } finally {
   await Promise.all(servers.map(async server => {

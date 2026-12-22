@@ -10,12 +10,12 @@ import { NO_STORE_HEADERS } from "./lib/no-store";
 function configure(t: TestContext, overrides: Record<string, string | undefined> = {}) {
   const keys = new Set([...Object.keys(process.env).filter((key) => key.startsWith("RATE_LIMIT_")),
     "NODE_ENV", "VERCEL",
-    "RATE_LIMIT_REDIS_REST_URL", "RATE_LIMIT_REDIS_REST_TOKEN", ...Object.keys(overrides)]);
+    "RATE_LIMIT_STORE", "RATE_LIMIT_REDIS_REST_URL", "RATE_LIMIT_REDIS_REST_TOKEN", ...Object.keys(overrides)]);
   const before = Object.fromEntries([...keys].map((key) => [key, process.env[key]]));
   for (const key of keys) delete process.env[key];
   Object.assign(process.env, {
     NODE_ENV: "production", VERCEL: "1", RATE_LIMIT_REDIS_REST_URL: "https://redis.example.test",
-    RATE_LIMIT_REDIS_REST_TOKEN: "test-token",
+    RATE_LIMIT_STORE: "redis", RATE_LIMIT_REDIS_REST_TOKEN: "test-token",
   });
   for (const [key, value] of Object.entries(overrides)) {
     if (value === undefined) delete process.env[key];
@@ -188,7 +188,32 @@ test("missing trusted Vercel IP fails closed before any Redis request", async (t
   assert.equal(fetchMock.mock.callCount(), 0);
 });
 
-test("missing production store configuration returns uncacheable 503 for API and static data", async (t) => {
+test("production defaults to local quotas even with Redis credentials present", async (t) => {
+  configure(t, {
+    RATE_LIMIT_STORE: undefined, RATE_LIMIT_MANIFEST_PER_MINUTE: "1", RATE_LIMIT_DATA_PER_MINUTE: "1",
+    RATE_LIMIT_MCP_PER_HOUR: "1", RATE_LIMIT_LOG_PER_HOUR: "1",
+  });
+  const fetchMock = t.mock.method(globalThis, "fetch", async () => { throw new Error("must not fetch"); });
+  for (const [path, alias] of [
+    ["/encrypted/manifest.json", "/%65ncrypted/manifest.json"],
+    ["/encrypted/blobs/course.bin", "/encrypted/blobs/other.meta.json"],
+    ["/api/mcp", "/api/mcp?bust=1"],
+    ["/api/search-log", "/api/search-log/"],
+  ]) {
+    const allowed = await proxy(makeRequest(path));
+    assert.equal(allowed.headers.get("x-middleware-next"), "1", path);
+    assert.equal(allowed.headers.get("x-ratelimit-remaining"), "0", path);
+    const denied = await proxy(makeRequest(alias, { headers: { "x-forwarded-for": "192.0.2.1" } }));
+    assert.equal(denied.status, 429, alias);
+    assert.ok(Number(denied.headers.get("retry-after")) > 0);
+    assertUncacheable(denied);
+    const other = await proxy(makeRequest(path, { headers: { "x-vercel-forwarded-for": "192.0.2.2" } }));
+    assert.equal(other.headers.get("x-middleware-next"), "1", path);
+  }
+  assert.equal(fetchMock.mock.callCount(), 0);
+});
+
+test("missing opt-in Redis configuration returns uncacheable 503 for API and static data", async (t) => {
   configure(t, { RATE_LIMIT_REDIS_REST_URL: undefined, RATE_LIMIT_REDIS_REST_TOKEN: undefined });
   const fetchMock = t.mock.method(globalThis, "fetch", async () => { throw new Error("must not fetch"); });
   for (const path of ["/api/search-log", "/api/mcp", "/encrypted/manifest.json", "/encrypted/blobs/course.bin"]) {

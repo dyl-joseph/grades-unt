@@ -9,7 +9,7 @@ The website and its read-only MCP server share one dataset in `unt-grade-distrib
 | Saved courses and PDF export | `src/context/SavedCoursesContext.tsx` persists selections. The cart calls `src/lib/pdf.ts` for export. | The browser reads saved courses from local storage. |
 | MCP grade tools | `src/app/api/mcp/route.ts` accepts one message. `tools.ts` registers the SDK tools and calls the Rust `GradeData` binding. | The MCP server reads local files from the same deployed dataset. |
 | Search logging | `src/app/api/search-log/route.ts` accepts site and compare selections. `rust/src/event.rs` selects the fields to store. | When configured, the server inserts an event through Supabase REST. Instructor searches omit identifying text. |
-| Request limits | `src/proxy.ts` runs before protected requests. `rust/src/policy.rs` classifies paths, normalizes IPs and validates the Redis decision. | Redis tracks request counts for encrypted assets, MCP, and logging. |
+| Request limits | `src/proxy.ts` runs before protected requests. `rust/src/policy.rs` classifies paths, normalizes IPs and validates the Redis decision. | In-memory counters track encrypted assets, MCP, and logging per instance. Shared Redis counters are opt-in. |
 
 All source paths in the table are relative to `unt-grade-distribution/`. For the CSV inputs, blob format, and encryption command, see [data preparation](unt-grade-distribution/ENCRYPT_README.md). For deployment, see the [MCP setup](unt-grade-distribution/README.md#mcp-server) and [request limits](unt-grade-distribution/RATE_LIMITS.md).
 
@@ -27,7 +27,7 @@ Warm pages skip the queue. After the catalog loads, a cold read waits for a work
 
 The [MCP route](unt-grade-distribution/src/app/api/mcp/route.ts) requests a [60-second function limit](https://vercel.com/docs/functions/configuring-functions/duration). This leaves time for the upload, catalog initialization and error response. A shorter client or upstream timeout can still end the request first.
 
-Redis quotas still apply to every HTTP request. A new deployment starts with an empty cache. The [load test](unt-grade-distribution/integration/api-load.md) covers both warm and cold reads.
+The proxy charges each MCP request, including cache hits. A new deployment starts with an empty cache. The [load test](unt-grade-distribution/integration/api-load.md) covers both warm and cold reads.
 
 ## Inspect the import graph
 

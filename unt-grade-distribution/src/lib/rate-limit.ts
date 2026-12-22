@@ -88,25 +88,35 @@ export class RedisLimitStore implements LimitStore {
 
 export class MemoryLimitStore implements LimitStore {
   private entries = new Map<string, { count: number; resetAt: number }>();
+  private nextExpiry = Infinity;
   constructor(private now = Date.now, private capacity = 10_000) {}
 
   async consume(buckets: Bucket[]): Promise<LimitResult> {
     const now = this.now();
-    for (const [key, value] of this.entries) if (value.resetAt <= now) this.entries.delete(key);
+    // Check only the requested keys on the hot path. Sweep other expired
+    // counters when space is needed, at most once per expiry under load.
     let retryAfter = 0;
     for (const { key, limit } of buckets) {
       const entry = this.entries.get(key);
-      if (entry && entry.count >= limit) retryAfter = Math.max(retryAfter, Math.ceil((entry.resetAt - now) / 1000));
+      if (entry && entry.resetAt <= now) this.entries.delete(key);
+      else if (entry && entry.count >= limit) retryAfter = Math.max(retryAfter, Math.ceil((entry.resetAt - now) / 1000));
     }
     if (retryAfter) return { allowed: false, remaining: 0, retryAfter };
-    if (this.entries.size + buckets.filter(({ key }) => !this.entries.has(key)).length > this.capacity) {
-      throw new Error("Development rate-limit store is full");
+    const needed = buckets.filter(({ key }) => !this.entries.has(key)).length;
+    if (this.entries.size + needed > this.capacity && now >= this.nextExpiry) {
+      this.nextExpiry = Infinity;
+      for (const [key, value] of this.entries) {
+        if (value.resetAt <= now) this.entries.delete(key);
+        else this.nextExpiry = Math.min(this.nextExpiry, value.resetAt);
+      }
     }
+    if (this.entries.size + needed > this.capacity) throw new Error("Memory rate-limit store is full");
     let remaining = Infinity;
     for (const { key, limit, windowMs } of buckets) {
       const entry = this.entries.get(key) ?? { count: 0, resetAt: now + windowMs };
       entry.count++;
       this.entries.set(key, entry);
+      this.nextExpiry = Math.min(this.nextExpiry, entry.resetAt);
       remaining = Math.min(remaining, limit - entry.count);
     }
     return { allowed: true, remaining, retryAfter: 0 };

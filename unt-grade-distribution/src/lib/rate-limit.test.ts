@@ -209,7 +209,18 @@ test("429 returns rounded-up Retry-After and prevents browser and CDN caching", 
   assert.deepEqual(await rejection.json(), { error: "Rate limit exceeded. Please retry later." });
 });
 
-test("missing or partial shared-store config fails closed in production and on Vercel", async () => {
+test("local limits need no Redis configuration and unknown stores fail closed", async () => {
+  for (const RATE_LIMIT_STORE of [undefined, "memory"]) {
+    const env = { ...production, RATE_LIMIT_STORE };
+    assert.doesNotThrow(() => assertVercelRateLimitConfiguration(env));
+    assert.equal((await checkRequestLimit(request(), env)).rejection, undefined);
+  }
+  const invalid = { ...production, RATE_LIMIT_STORE: "disabled" };
+  assert.throws(() => assertVercelRateLimitConfiguration(invalid), /Invalid rate-limit store/);
+  assert.equal((await checkRequestLimit(request(), invalid)).rejection?.status, 503);
+});
+
+test("missing or partial opt-in Redis config fails closed in production and on Vercel", async () => {
   for (const env of [
     production,
     { VERCEL: "1", NODE_ENV: "development" },
@@ -217,7 +228,7 @@ test("missing or partial shared-store config fails closed in production and on V
     { ...production, RATE_LIMIT_REDIS_REST_TOKEN: "private-token" },
     { ...production, RATE_LIMIT_REDIS_REST_URL: "http://redis.example.test", RATE_LIMIT_REDIS_REST_TOKEN: "private-token" },
   ]) {
-    const { rejection } = await checkRequestLimit(request(), env);
+    const { rejection } = await checkRequestLimit(request(), { ...env, RATE_LIMIT_STORE: "redis" });
     assert.equal(rejection?.status, 503);
     assert.equal(rejection?.headers.get("retry-after"), "30");
     assertUncacheable(rejection!);
@@ -232,13 +243,13 @@ test("Vercel build guard rejects missing, partial and insecure shared-store conf
     { VERCEL: "1", RATE_LIMIT_REDIS_REST_TOKEN: "token" },
     { VERCEL: "1", RATE_LIMIT_REDIS_REST_URL: "http://redis.example.test", RATE_LIMIT_REDIS_REST_TOKEN: "token" },
     { VERCEL: "1", RATE_LIMIT_REDIS_REST_URL: "not-a-url", RATE_LIMIT_REDIS_REST_TOKEN: "token" },
-  ]) assert.throws(() => assertVercelRateLimitConfiguration(env));
+  ]) assert.throws(() => assertVercelRateLimitConfiguration({ ...env, RATE_LIMIT_STORE: "redis" }));
 });
 
 test("Vercel build guard accepts complete HTTPS config without contacting Redis", (t) => {
   const fetchMock = t.mock.method(globalThis, "fetch", async () => { throw new Error("build must not contact Redis"); });
   assert.doesNotThrow(() => assertVercelRateLimitConfiguration({
-    ...production, RATE_LIMIT_REDIS_REST_URL: "https://redis.example.test", RATE_LIMIT_REDIS_REST_TOKEN: "fake-token",
+    ...production, RATE_LIMIT_STORE: "redis", RATE_LIMIT_REDIS_REST_URL: "https://redis.example.test", RATE_LIMIT_REDIS_REST_TOKEN: "fake-token",
   }));
   assert.equal(fetchMock.mock.callCount(), 0);
   assert.doesNotThrow(() => assertVercelRateLimitConfiguration({ NODE_ENV: "development" }));
