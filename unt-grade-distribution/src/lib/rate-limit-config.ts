@@ -26,13 +26,15 @@ export function quotas(group: LimitGroup, env: Environment) {
 }
 
 export function redisCredentials(env: Environment) {
+  // Existing Upstash credentials must not enable network calls during the pause.
+  const store = env.RATE_LIMIT_STORE?.trim() ?? "memory";
+  if (store === "memory") return null;
+  if (store !== "redis") throw new Error("Invalid rate-limit store");
+
   const url = env.RATE_LIMIT_REDIS_REST_URL?.trim();
   const token = env.RATE_LIMIT_REDIS_REST_TOKEN?.trim();
-  if (url && token) return { url, token };
-  if (url || token || env.NODE_ENV === "production" || env.VERCEL === "1") {
-    throw new Error("Shared rate-limit store is not configured");
-  }
-  return null;
+  if (!url || !token) throw new Error("Shared rate-limit store is not configured");
+  return { url, token };
 }
 
 export function assertRedisUrl(url: string) {
