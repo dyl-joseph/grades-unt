@@ -14,7 +14,7 @@ icu_collator = "2"
 napi = { version = "3", features = ["napi8", "async"] }
 napi-derive = "3"
 percent-encoding = "2"
-quick_cache = "0.8"
+quick_cache = "1.0"
 ring = "0.17"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
